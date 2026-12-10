@@ -1,0 +1,2521 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="fin" />
+  <meta name="theme-color" content="#0B0D10" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="" />
+  <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="" />
+  <title>fin — Personal Fitness & KI-Nutrition</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            finBg: '#0B0D10',
+            finCard: '#14181F',
+            finCardHover: '#1B2029',
+            finBorder: '#222834',
+            finBlue: '#3B82F6',
+            finEmerald: '#10B981',
+            finAmber: '#F59E0B',
+            finRed: '#EF4444',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Tone.js für Pausentimer-Signalton ohne externe Audio-URLs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #0B0D10;
+      color: #F3F4F6;
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+      margin: 0;
+      padding: 0;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0D10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #222834;
+      border-radius: 9999px;
+    }
+    /* Safe area padding für iOS PWA */
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 16px);
+    }
+    .pt-safe {
+      padding-top: env(safe-area-inset-top, 12px);
+    }
+    /* Smooth ring animation */
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+    /* Hide number input spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+    }
+    .animate-pulse-glow {
+      animation: pulseGlow 2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-finBg text-gray-100 min-h-screen flex flex-col selection:bg-finBlue selection:text-white">
+
+  <!-- Toast Notification Container (Ersetzt alert()) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-finBg/90 backdrop-blur-md border-b border-finBorder/70 pt-safe">
+    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div id="header-animal-icon" class="w-9 h-9 rounded-xl bg-gradient-to-br from-finBlue to-blue-700 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 overflow-hidden">
+          <!-- Tier-Icon SVG (Wolf/Fuchs-Kopf) wird auch für das PWA-App-Icon genutzt -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M4.5 4.2l4.6 3.1c.9-.3 1.9-.5 2.9-.5s2 .2 2.9.5l4.6-3.1c.5-.3 1.1.1 1 .7l-1.4 6.5c.8 1.2 1.2 2.6 1.2 4.1 0 3.9-3.6 6.6-8.1 6.6s-8.1-2.7-8.1-6.6c0-1.5.4-2.9 1.2-4.1L3.5 4.9c-.1-.6.5-1 1-.7zm4.2 8.8c-.7 0-1.3.6-1.3 1.3s.6 1.3 1.3 1.3 1.3-.6 1.3-1.3-.6-1.3-1.3-1.3zm6.6 0c-.7 0-1.3.6-1.3 1.3s.6 1.3 1.3 1.3 1.3-.6 1.3-1.3-.6-1.3-1.3-1.3zM12 19.2c1.4 0 2.6-.7 3.1-1.7-.9.3-2 .5-3.1.5s-2.2-.2-3.1-.5c.5 1 1.7 1.7 3.1 1.7z"/>
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold text-sm tracking-tight text-white block leading-none">fin Personal</span>
+          <span id="header-subtitle" class="text-[11px] text-gray-400 font-medium">Heute • Fokus & Disziplin</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- PWA App-Installations-Button -->
+        <button id="install-pwa-btn" onclick="triggerPwaInstall()" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-finBlue/15 border border-finBlue/40 text-finBlue text-[11px] font-bold hover:bg-finBlue hover:text-white active:scale-95 transition">
+          <span>🐺 App</span>
+        </button>
+
+        <!-- Aktives Workout Pill (erscheint wenn Workout läuft) -->
+        <button id="active-workout-pill" onclick="switchTab('training')" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-finEmerald/15 border border-finEmerald/40 text-finEmerald text-xs font-semibold animate-pulse">
+          <span class="w-2 h-2 rounded-full bg-finEmerald"></span>
+          <span id="pill-timer">00:00</span>
+        </button>
+
+        <!-- Netlify & Info Modal Trigger -->
+        <button onclick="openModal('netlify-modal')" class="p-2 rounded-xl bg-finCard border border-finBorder text-gray-300 hover:text-white active:scale-95 transition" title="Netlify & Setup Info">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-28 overflow-x-hidden">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: HEUTE (Kalorien, Makros, Wasser, Mahlzeiten, Workout-Vorschau) -->
+    <!-- ===================================================================== -->
+    <section id="tab-heute" class="space-y-4">
+      <!-- Datumswähler -->
+      <div class="flex items-center justify-between bg-finCard border border-finBorder rounded-2xl p-1.5">
+        <button onclick="changeDate(-1)" class="p-2 rounded-xl hover:bg-finCardHover text-gray-400 hover:text-white active:scale-95 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <div class="text-center">
+          <div id="selected-date-label" class="text-sm font-bold text-white">Heute</div>
+          <div id="selected-date-sub" class="text-[11px] text-gray-400">Do., 10. Dez. 2026</div>
+        </div>
+        <button onclick="changeDate(1)" class="p-2 rounded-xl hover:bg-finCardHover text-gray-400 hover:text-white active:scale-95 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <!-- Kalorien & Makro Hero Card -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-5 shadow-xl">
+        <div class="flex items-center justify-between gap-4">
+          <!-- Kalorien Ring -->
+          <div class="relative w-32 h-32 flex-shrink-0 flex items-center justify-center">
+            <svg class="w-32 h-32" viewBox="0 0 120 120">
+              <circle class="text-gray-800" stroke-width="10" stroke="currentColor" fill="transparent" r="50" cx="60" cy="60" />
+              <circle id="calorie-ring-circle" class="progress-ring__circle text-finBlue" stroke-width="10" stroke-dasharray="314.16" stroke-dashoffset="314.16" stroke-linecap="round" stroke="currentColor" fill="transparent" r="50" cx="60" cy="60" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="cal-remaining" class="text-2xl font-extrabold text-white tracking-tight">1800</span>
+              <span id="cal-remaining-label" class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Übrig kcal</span>
+            </div>
+          </div>
+
+          <!-- Kennzahlen Rechts -->
+          <div class="flex-1 space-y-2.5">
+            <div class="flex justify-between items-center bg-finBg/70 px-3 py-2 rounded-xl border border-finBorder/60">
+              <span class="text-xs text-gray-400">Tagesziel</span>
+              <span id="cal-goal-display" class="text-xs font-bold text-white">1.800 kcal</span>
+            </div>
+            <div class="flex justify-between items-center bg-finBg/70 px-3 py-2 rounded-xl border border-finBorder/60">
+              <span class="text-xs text-gray-400">Gegessen</span>
+              <span id="cal-eaten-display" class="text-xs font-bold text-finBlue">0 kcal</span>
+            </div>
+            <div class="flex justify-between items-center bg-finBg/70 px-3 py-2 rounded-xl border border-finBorder/60">
+              <span class="text-xs text-gray-400">Training</span>
+              <span id="cal-burned-display" class="text-xs font-bold text-finEmerald">+0 kcal</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Makro Fortschrittsbalken -->
+        <div class="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-finBorder/70">
+          <!-- Eiweiß / Protein -->
+          <div>
+            <div class="flex justify-between items-baseline mb-1">
+              <span class="text-[11px] font-semibold text-finEmerald">Eiweiß</span>
+              <span id="macro-protein-pct" class="text-[10px] text-gray-400">0%</span>
+            </div>
+            <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+              <div id="macro-protein-bar" class="h-full bg-finEmerald rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="macro-protein-text" class="text-[11px] font-medium text-gray-300 mt-1">0 / 160g</div>
+          </div>
+
+          <!-- Kohlenhydrate -->
+          <div>
+            <div class="flex justify-between items-baseline mb-1">
+              <span class="text-[11px] font-semibold text-finBlue">Carbs</span>
+              <span id="macro-carbs-pct" class="text-[10px] text-gray-400">0%</span>
+            </div>
+            <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+              <div id="macro-carbs-bar" class="h-full bg-finBlue rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="macro-carbs-text" class="text-[11px] font-medium text-gray-300 mt-1">0 / 170g</div>
+          </div>
+
+          <!-- Fette -->
+          <div>
+            <div class="flex justify-between items-baseline mb-1">
+              <span class="text-[11px] font-semibold text-finAmber">Fette</span>
+              <span id="macro-fat-pct" class="text-[10px] text-gray-400">0%</span>
+            </div>
+            <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+              <div id="macro-fat-bar" class="h-full bg-finAmber rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="macro-fat-text" class="text-[11px] font-medium text-gray-300 mt-1">0 / 50g</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wasser Tracker -->
+      <div class="bg-finCard border border-finBorder rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Wasserzufuhr</h3>
+              <p id="water-text" class="text-xs text-gray-400">0 ml / 3.000 ml</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="addWater(-250)" class="px-2.5 py-1.5 rounded-xl bg-finBg border border-finBorder text-xs font-semibold text-gray-400 hover:text-white active:scale-95 transition">-250</button>
+            <button onclick="addWater(250)" class="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-xs font-semibold text-sky-400 hover:bg-sky-500/25 active:scale-95 transition">+250ml</button>
+            <button onclick="addWater(500)" class="px-3 py-1.5 rounded-xl bg-sky-500 text-xs font-semibold text-white hover:bg-sky-600 active:scale-95 transition">+500ml</button>
+          </div>
+        </div>
+        <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+          <div id="water-bar" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Kompakte Workout-Karte für Heute -->
+      <div id="today-workout-card" class="bg-finCard border border-finBorder rounded-2xl p-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-finBlue/15 text-finBlue flex items-center justify-center font-bold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h2m14 0h2M5 8v8m14-8v8M7 6v12m10-12v12M7 12h10"/></svg>
+          </div>
+          <div>
+            <div class="text-xs text-gray-400 font-medium">Training heute</div>
+            <div id="today-workout-title" class="text-sm font-bold text-white">Noch kein Workout geloggt</div>
+          </div>
+        </div>
+        <button onclick="switchTab('training')" class="px-3.5 py-2 rounded-xl bg-finBlue text-white text-xs font-semibold hover:bg-blue-600 active:scale-95 transition">
+          Starten
+        </button>
+      </div>
+
+      <!-- Mahlzeiten-Sektionen -->
+      <div id="meals-container" class="space-y-3">
+        <!-- Wird dynamisch per JS gerendert (Frühstück, Mittagessen, Abendessen, Snacks) -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: KI-SCANNER (Foto-Analyse, Nährwert-Label & Text-KI)            -->
+    <!-- ===================================================================== -->
+    <section id="tab-scanner" class="hidden space-y-4">
+      <div class="bg-finCard border border-finBorder rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+              <span>KI-Ernährungs-Scanner</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-finBlue/20 text-finBlue font-bold uppercase tracking-wider">Gemini AI</span>
+            </h2>
+            <p class="text-xs text-gray-400 mt-0.5">Fotografiere deinen Teller oder eine Nährwert-Tabelle</p>
+          </div>
+        </div>
+
+        <!-- Modus-Umschalter: Teller-Foto vs. Nährwert-Tabelle -->
+        <div class="grid grid-cols-2 gap-1.5 bg-finBg p-1 rounded-2xl border border-finBorder mb-4">
+          <button id="scan-mode-plate" onclick="setScanMode('plate')" class="py-2 px-3 rounded-xl text-xs font-bold bg-finBlue text-white transition">
+            🍽️ Mahlzeit-Foto
+          </button>
+          <button id="scan-mode-label" onclick="setScanMode('label')" class="py-2 px-3 rounded-xl text-xs font-bold text-gray-400 hover:text-white transition">
+            🏷️ Nährwert-Tabelle
+          </button>
+        </div>
+
+        <!-- Kamera / Datei Upload Bereich -->
+        <div class="relative">
+          <input type="file" id="food-image-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+          
+          <div id="upload-dropzone" onclick="document.getElementById('food-image-input').click()" class="border-2 border-dashed border-finBorder hover:border-finBlue rounded-2xl p-6 text-center cursor-pointer transition bg-finBg/50 group">
+            <div id="image-preview-wrapper" class="hidden mb-3">
+              <img id="image-preview" src="" alt="Vorschau" class="max-h-56 mx-auto rounded-xl object-cover border border-finBorder shadow-lg" />
+            </div>
+            <div id="upload-placeholder" class="space-y-2 py-2">
+              <div class="w-12 h-12 rounded-2xl bg-finBlue/15 text-finBlue mx-auto flex items-center justify-center group-hover:scale-105 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+              </div>
+              <div class="text-sm font-bold text-white">Foto aufnehmen oder auswählen</div>
+              <div id="scan-mode-hint" class="text-xs text-gray-400">KI erkennt Zutaten, schätzt Gramm & berechnet Makros</div>
+            </div>
+          </div>
+
+          <!-- Action Buttons für Bild -->
+          <div id="image-action-buttons" class="hidden grid grid-cols-2 gap-2 mt-3">
+            <button onclick="document.getElementById('food-image-input').click()" class="py-2.5 px-3 rounded-xl bg-finBg border border-finBorder text-xs font-semibold text-gray-300 hover:text-white transition">
+              Neues Foto
+            </button>
+            <button onclick="analyzeFoodImage()" class="py-2.5 px-3 rounded-xl bg-finBlue text-xs font-bold text-white hover:bg-blue-600 shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-1.5">
+              <span>✨ Mit KI analysieren</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Schnelle KI-Texteingabe ohne Foto -->
+        <div class="mt-5 pt-4 border-t border-finBorder">
+          <label class="block text-xs font-semibold text-gray-300 mb-2">Oder per Text beschreiben:</label>
+          <div class="flex gap-2">
+            <input type="text" id="food-text-prompt" placeholder="z.B. 250g Hähnchen, 150g Reis & Brokkoli" class="flex-1 bg-finBg border border-finBorder rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-finBlue" />
+            <button onclick="analyzeFoodText()" class="px-4 py-2.5 rounded-xl bg-finBlue text-white text-xs font-bold hover:bg-blue-600 active:scale-95 transition whitespace-nowrap">
+              Berechnen
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KI Ladeindikator -->
+      <div id="ai-loading-card" class="hidden bg-finCard border border-finBlue/40 rounded-3xl p-6 text-center space-y-3">
+        <div class="w-10 h-10 border-4 border-finBlue border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <div class="text-sm font-bold text-white">KI analysiert Nährwerte & Portionen...</div>
+        <div class="text-xs text-gray-400">Erkenne Lebensmittel, Grammzahl und Makronährstoffe</div>
+      </div>
+
+      <!-- Analyse-Ergebnis-Karte (Editierbar + Live-Gramm-Umrechnung) -->
+      <div id="ai-result-card" class="hidden bg-finCard border border-finEmerald/40 rounded-3xl p-5 space-y-4 shadow-xl">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex-1">
+            <span id="ai-source-badge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-finEmerald/15 text-finEmerald mb-1">KI-Analyse Ergebnis</span>
+            <input type="text" id="res-food-name" class="w-full bg-transparent text-base font-extrabold text-white focus:outline-none border-b border-transparent focus:border-finBlue pb-0.5" value="Hähnchenbrust mit Reis" />
+          </div>
+          <button onclick="document.getElementById('ai-result-card').classList.add('hidden')" class="p-1.5 text-gray-400 hover:text-white">✕</button>
+        </div>
+
+        <!-- Gramm-Regler mit Live-Umrechnung -->
+        <div class="bg-finBg border border-finBorder rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-semibold text-gray-300">Portionsgewicht (Gramm)</label>
+            <span class="text-[11px] text-finBlue font-medium">Rechnet Makros live um</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="adjustResultGrams(-25)" class="w-10 h-10 rounded-xl bg-finCard border border-finBorder text-white font-bold active:scale-95">-25</button>
+            <div class="relative flex-1">
+              <input type="number" id="res-grams" value="200" oninput="recalculateMacrosFromGrams()" class="w-full bg-finCard border border-finBorder rounded-xl py-2 px-3 text-center text-base font-extrabold text-white focus:outline-none focus:border-finBlue" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-semibold">g</span>
+            </div>
+            <button onclick="adjustResultGrams(25)" class="w-10 h-10 rounded-xl bg-finCard border border-finBorder text-white font-bold active:scale-95">+25</button>
+          </div>
+        </div>
+
+        <!-- Editierbare Makro-Felder -->
+        <div class="grid grid-cols-4 gap-2">
+          <div class="bg-finBg border border-finBorder rounded-xl p-2.5 text-center">
+            <label class="block text-[10px] text-gray-400 font-semibold mb-1">KCAL</label>
+            <input type="number" id="res-kcal" oninput="syncBasePer100g()" class="w-full bg-transparent text-center text-sm font-extrabold text-white focus:outline-none" value="0" />
+          </div>
+          <div class="bg-finBg border border-finBorder rounded-xl p-2.5 text-center">
+            <label class="block text-[10px] text-finEmerald font-semibold mb-1">EIWEISS (g)</label>
+            <input type="number" step="0.1" id="res-protein" oninput="syncBasePer100g()" class="w-full bg-transparent text-center text-sm font-extrabold text-finEmerald focus:outline-none" value="0" />
+          </div>
+          <div class="bg-finBg border border-finBorder rounded-xl p-2.5 text-center">
+            <label class="block text-[10px] text-finBlue font-semibold mb-1">CARBS (g)</label>
+            <input type="number" step="0.1" id="res-carbs" oninput="syncBasePer100g()" class="w-full bg-transparent text-center text-sm font-extrabold text-finBlue focus:outline-none" value="0" />
+          </div>
+          <div class="bg-finBg border border-finBorder rounded-xl p-2.5 text-center">
+            <label class="block text-[10px] text-finAmber font-semibold mb-1">FETT (g)</label>
+            <input type="number" step="0.1" id="res-fat" oninput="syncBasePer100g()" class="w-full bg-transparent text-center text-sm font-extrabold text-finAmber focus:outline-none" value="0" />
+          </div>
+        </div>
+
+        <!-- Mahlzeit auswählen -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-400 mb-1.5">Mahlzeit zuordnen</label>
+          <select id="res-meal-type" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-finBlue">
+            <option value="Frühstück">🌅 Frühstück</option>
+            <option value="Mittagessen" selected>☀️ Mittagessen</option>
+            <option value="Abendessen">🌙 Abendessen</option>
+            <option value="Snacks">🍎 Snacks</option>
+          </select>
+        </div>
+
+        <!-- Speichern Buttons -->
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button onclick="saveScannedFoodAsFavorite()" class="py-3 px-3 rounded-xl bg-finBg border border-finBorder text-xs font-bold text-gray-200 hover:bg-finCardHover active:scale-95 transition">
+            ⭐ Als Favorit speichern
+          </button>
+          <button onclick="addScannedFoodToDiary()" class="py-3 px-3 rounded-xl bg-finEmerald text-xs font-bold text-gray-950 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 active:scale-95 transition">
+            ✓ Ins Tagebuch
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: TRAINING (1:1 fin Workout-Tracker + Live-Modus + Pausentimer)  -->
+    <!-- ===================================================================== -->
+    <section id="tab-training" class="hidden space-y-4">
+
+      <!-- ANSICHT A: TRAININGSPLÄNE / SPLITS ÜBERSICHT (wenn kein Workout aktiv) -->
+      <div id="workout-hub-view" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">Trainingspläne & Splits</h2>
+            <p class="text-xs text-gray-400">Wähle einen Split oder starte ein freies Workout</p>
+          </div>
+          <button onclick="openModal('create-split-modal')" class="px-3.5 py-2 rounded-xl bg-finBlue text-white text-xs font-bold hover:bg-blue-600 active:scale-95 transition">
+            + Neuer Split
+          </button>
+        </div>
+
+        <!-- Freies Workout Quickstart -->
+        <button onclick="startEmptyWorkout()" class="w-full bg-gradient-to-r from-finBlue to-blue-600 rounded-2xl p-4 text-left flex items-center justify-between shadow-lg shadow-blue-500/15 active:scale-[0.99] transition">
+          <div>
+            <div class="text-sm font-extrabold text-white">⚡ Freies Workout starten</div>
+            <div class="text-xs text-blue-100 mt-0.5">Übungen flexibel während des Trainings hinzufügen</div>
+          </div>
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- Liste der Splits -->
+        <div id="splits-list" class="space-y-3">
+          <!-- Wird dynamisch per JS gerendert -->
+        </div>
+
+        <!-- Letzte Workouts Historie -->
+        <div class="pt-2">
+          <h3 class="text-sm font-bold text-gray-300 mb-2.5">Letzte Workouts</h3>
+          <div id="workout-history-list" class="space-y-2.5">
+            <!-- Wird dynamisch per JS gerendert -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ANSICHT B: AKTIVES LIVE-WORKOUT (1:1 wie fin) -->
+      <div id="active-workout-view" class="hidden space-y-4">
+        <!-- Sticky Workout Control & Pausentimer Bar -->
+        <div class="bg-finCard border border-finBlue/40 rounded-3xl p-4 shadow-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <input type="text" id="active-workout-name" value="Push Day" class="bg-transparent text-base font-extrabold text-white focus:outline-none border-b border-transparent focus:border-finBlue" />
+              <div class="flex items-center gap-3 text-xs text-gray-400 mt-0.5">
+                <span class="flex items-center gap-1 text-finEmerald font-semibold">
+                  ⏱️ <span id="workout-stopwatch">00:00</span>
+                </span>
+                <span>•</span>
+                <span id="workout-live-volume">0 kg Volumen</span>
+                <span>•</span>
+                <span id="workout-live-sets">0 Sätze</span>
+              </div>
+            </div>
+            <button onclick="finishActiveWorkout()" class="px-4 py-2 rounded-xl bg-finEmerald text-gray-950 text-xs font-extrabold hover:bg-emerald-400 active:scale-95 transition">
+              Abschließen
+            </button>
+          </div>
+
+          <!-- Integrierter Pausentimer -->
+          <div class="bg-finBg border border-finBorder rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-gray-300">Pausentimer</span>
+                <span id="rest-timer-display" class="text-sm font-extrabold font-mono text-finBlue">01:30</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="startRestTimer(60)" class="px-2 py-1 rounded-lg bg-finCard hover:bg-finCardHover text-[11px] font-semibold text-gray-300">60s</button>
+                <button onclick="startRestTimer(90)" class="px-2 py-1 rounded-lg bg-finCard hover:bg-finCardHover text-[11px] font-semibold text-gray-300">90s</button>
+                <button onclick="startRestTimer(120)" class="px-2 py-1 rounded-lg bg-finCard hover:bg-finCardHover text-[11px] font-semibold text-gray-300">120s</button>
+                <button onclick="startRestTimer(180)" class="px-2 py-1 rounded-lg bg-finCard hover:bg-finCardHover text-[11px] font-semibold text-gray-300">180s</button>
+                <button onclick="stopRestTimer()" class="px-2 py-1 rounded-lg bg-finRed/15 text-finRed text-[11px] font-semibold">Stop</button>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+              <div id="rest-timer-bar" class="h-full bg-finBlue transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Übungen im aktiven Workout -->
+        <div id="active-exercises-container" class="space-y-4">
+          <!-- Wird dynamisch per JS gerendert -->
+        </div>
+
+        <!-- Übung hinzufügen & Abbrechen -->
+        <div class="space-y-2.5 pt-2">
+          <button onclick="openExercisePicker()" class="w-full py-3.5 rounded-2xl bg-finBlue/15 border border-finBlue/40 text-finBlue text-sm font-bold hover:bg-finBlue/25 active:scale-95 transition">
+            + Übung hinzufügen
+          </button>
+          <button onclick="cancelActiveWorkout()" class="w-full py-2.5 rounded-xl text-xs font-semibold text-finRed hover:bg-finRed/10 transition">
+            Workout verwerfen
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: STATISTIKEN (Gewichtsverlauf, Streak & Personal Records)       -->
+    <!-- ===================================================================== -->
+    <section id="tab-stats" class="hidden space-y-4">
+      <!-- Streak & Gesamtübersicht -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-finCard border border-finBorder rounded-2xl p-3.5 text-center">
+          <div id="stat-total-workouts" class="text-xl font-extrabold text-white">0</div>
+          <div class="text-[11px] text-gray-400 mt-0.5">Workouts</div>
+        </div>
+        <div class="bg-finCard border border-finBorder rounded-2xl p-3.5 text-center">
+          <div id="stat-week-workouts" class="text-xl font-extrabold text-finEmerald">0</div>
+          <div class="text-[11px] text-gray-400 mt-0.5">Diese Woche</div>
+        </div>
+        <div class="bg-finCard border border-finBorder rounded-2xl p-3.5 text-center">
+          <div id="stat-total-prs" class="text-xl font-extrabold text-finAmber">0</div>
+          <div class="text-[11px] text-gray-400 mt-0.5">Bestleistungen</div>
+        </div>
+      </div>
+
+      <!-- Trainings-Aktivität (Letzte 14 Tage) -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-white">Trainings-Konsistenz (14 Tage)</h3>
+          <span class="text-[11px] text-finEmerald font-semibold">Aktivitäts-Tracker</span>
+        </div>
+        <div id="activity-grid" class="grid grid-cols-7 gap-2">
+          <!-- 14 Tage Kacheln -->
+        </div>
+      </div>
+
+      <!-- Körpergewicht-Tracker -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white">Körpergewicht</h3>
+            <p id="current-weight-subtitle" class="text-xs text-gray-400">Aktuell: -- kg</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input type="number" step="0.1" id="weight-input" placeholder="80.5" class="w-20 bg-finBg border border-finBorder rounded-xl px-2.5 py-1.5 text-sm font-bold text-white text-center focus:outline-none focus:border-finBlue" />
+            <button onclick="logBodyWeight()" class="px-3 py-1.5 rounded-xl bg-finBlue text-white text-xs font-bold hover:bg-blue-600 active:scale-95 transition">
+              Loggen
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas für Gewichts-Chart -->
+        <div class="w-full h-44 bg-finBg/60 border border-finBorder rounded-2xl p-2 relative">
+          <canvas id="weight-chart-canvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <!-- Persönliche Bestleistungen (PRs) -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-4">
+        <h3 class="text-sm font-bold text-white mb-3">🏆 Persönliche Bestleistungen (PRs)</h3>
+        <div id="pr-list-container" class="space-y-2">
+          <!-- Wird dynamisch gerendert -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: ZIELE & EINSTELLUNGEN (Makro-Ziele, API-Key, JSON Backup)      -->
+    <!-- ===================================================================== -->
+    <section id="tab-goals" class="hidden space-y-4">
+      <!-- Tagesziele Formular -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-5 space-y-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-white">Deine Tagesziele</h2>
+          <p class="text-xs text-gray-400">Passe deine Kalorien, Makros und dein Wasserziel an</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Kalorienziel (kcal)</label>
+            <input type="number" id="goal-kcal" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-finBlue" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Wasserziel (ml)</label>
+            <input type="number" step="100" id="goal-water" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-finBlue" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-finEmerald mb-1">Eiweiß (g)</label>
+            <input type="number" id="goal-protein" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-finEmerald" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-finBlue mb-1">Kohlenhydrate (g)</label>
+            <input type="number" id="goal-carbs" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-finBlue" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-finAmber mb-1">Fette (g)</label>
+            <input type="number" id="goal-fat" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-finAmber" />
+          </div>
+        </div>
+
+        <button onclick="saveUserGoals()" class="w-full py-3 rounded-xl bg-finBlue text-white text-sm font-bold hover:bg-blue-600 active:scale-95 transition">
+          Ziele speichern
+        </button>
+      </div>
+
+      <!-- Optionaler eigener SMI_API_KEY (für direkte Browser-Nutzung oder Test-Modus) -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">🔑 SMI_API_KEY (Optional / Direkt-Modus)</h3>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-finBlue/15 text-finBlue font-semibold">Lokal gespeichert</span>
+        </div>
+        <p class="text-xs text-gray-400">
+          Auf Netlify wird standardmäßig <code class="text-gray-200">process.env.SMI_API_KEY</code> über <code class="text-gray-200">/.netlify/functions/analyze-food</code> verwendet. Optional kannst du deinen <code class="text-gray-200">SMI_API_KEY</code> hier lokal hinterlegen.
+        </p>
+        <div class="flex gap-2">
+          <input type="password" id="custom-smi-key" placeholder="SMI_API_KEY eingeben..." class="flex-1 bg-finBg border border-finBorder rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-finBlue" />
+          <button onclick="saveCustomApiKey()" class="px-3.5 py-2 rounded-xl bg-finBg border border-finBorder text-xs font-bold text-white hover:bg-finCardHover">
+            Speichern
+          </button>
+        </div>
+      </div>
+
+      <!-- Backup Export & Import -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-5 space-y-3">
+        <h3 class="text-sm font-bold text-white">💾 Datensicherung (JSON Backup)</h3>
+        <p class="text-xs text-gray-400">Alle deine Mahlzeiten, Favoriten, Trainingspläne und PRs sind lokal gespeichert. Exportiere regelmäßig ein Backup.</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="exportBackupJSON()" class="py-2.5 px-3 rounded-xl bg-finBg border border-finBorder text-xs font-bold text-white hover:bg-finCardHover active:scale-95 transition">
+            ⬇️ Backup exportieren
+          </button>
+          <label class="py-2.5 px-3 rounded-xl bg-finBg border border-finBorder text-xs font-bold text-white hover:bg-finCardHover active:scale-95 transition text-center cursor-pointer">
+            ⬆️ Backup importieren
+            <input type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- PWA App-Installation auf dem Handy -->
+      <div class="bg-finCard border border-finBorder rounded-3xl p-5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">🐺 Als Handy-App installieren (PWA)</h3>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-finEmerald/15 text-finEmerald font-bold">Tier-Icon</span>
+        </div>
+        <p id="pwa-install-hint" class="text-xs text-gray-400 leading-relaxed">
+          Auf <strong>Android (Chrome)</strong>: Tippe oben auf <strong>🐺 App</strong> oder im Browser-Menü auf <em>„App installieren“</em>.<br/>
+          Auf <strong>iPhone (Safari)</strong>: Tippe unten auf <strong>Teilen</strong> &rarr; <em>„Zum Home-Bildschirm“</em>.
+        </p>
+        <button id="goals-install-pwa-btn" onclick="triggerPwaInstall()" class="w-full py-2.5 px-3 rounded-xl bg-finBlue text-white text-xs font-bold hover:bg-blue-600 active:scale-95 transition">
+          📲 App jetzt installieren / Anleitung anzeigen
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- UNTERE NAVIGATIONSLEISTE (5 Tabs wie fin)                            -->
+  <!-- ===================================================================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-finCard/95 backdrop-blur-lg border-t border-finBorder pb-safe">
+    <div class="max-w-lg mx-auto grid grid-cols-5 h-16 items-center px-1">
+      <button onclick="switchTab('heute')" data-tab="heute" class="nav-btn flex flex-col items-center justify-center gap-1 text-finBlue transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[10px] font-bold">Heute</span>
+      </button>
+
+      <button onclick="switchTab('training')" data-tab="training" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 hover:text-gray-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h2m14 0h2M5 8v8m14-8v8M7 6v12m10-12v12M7 12h10"/></svg>
+        <span class="text-[10px] font-semibold">Training</span>
+      </button>
+
+      <!-- Zentraler KI-Scanner Button -->
+      <button onclick="switchTab('scanner')" data-tab="scanner" class="nav-btn flex flex-col items-center justify-center -mt-4">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-finBlue to-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/30 border-2 border-finBg active:scale-95 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+        <span class="text-[10px] font-bold text-gray-300 mt-0.5">KI-Scan</span>
+      </button>
+
+      <button onclick="switchTab('stats')" data-tab="stats" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 hover:text-gray-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[10px] font-semibold">Statistik</span>
+      </button>
+
+      <button onclick="switchTab('goals')" data-tab="goals" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 hover:text-gray-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-[10px] font-semibold">Ziele</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS (Mahlzeit hinzufügen, Übungsauswahl, Split erstellen, Netlify)  -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. MODAL: Lebensmittel zu Mahlzeit hinzufügen -->
+  <div id="add-food-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-finCard border-t sm:border border-finBorder rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-finBorder flex items-center justify-between">
+        <div>
+          <h3 id="modal-meal-title" class="text-base font-extrabold text-white">Zu Mittagessen hinzufügen</h3>
+          <p class="text-xs text-gray-400">Favoriten wählen, KI-Scan starten oder manuell eintragen</p>
+        </div>
+        <button onclick="closeModal('add-food-modal')" class="p-2 rounded-xl bg-finBg text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Schnellzugriff KI-Scanner -->
+        <button onclick="closeModal('add-food-modal'); switchTab('scanner');" class="w-full py-3 px-4 rounded-2xl bg-finBlue/15 border border-finBlue/40 text-finBlue text-xs font-bold flex items-center justify-center gap-2 hover:bg-finBlue/25 transition">
+          <span>📸 Foto mit KI-Scanner analysieren</span>
+        </button>
+
+        <!-- Favoriten / Schnellauswahl -->
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Favoriten & Schnellauswahl</h4>
+          <div id="favorites-list" class="space-y-2">
+            <!-- Dynamisch per JS -->
+          </div>
+        </div>
+
+        <!-- Manuelle Eingabe -->
+        <div class="pt-3 border-t border-finBorder space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Manuell eintragen</h4>
+          <input type="text" id="manual-food-name" placeholder="Name (z.B. Magerquark 250g)" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-finBlue" />
+          <div class="grid grid-cols-4 gap-2">
+            <input type="number" id="manual-food-kcal" placeholder="kcal" class="bg-finBg border border-finBorder rounded-xl px-2.5 py-2 text-xs text-white text-center focus:outline-none focus:border-finBlue" />
+            <input type="number" id="manual-food-protein" placeholder="Eiweiß g" class="bg-finBg border border-finBorder rounded-xl px-2.5 py-2 text-xs text-white text-center focus:outline-none focus:border-finEmerald" />
+            <input type="number" id="manual-food-carbs" placeholder="Carbs g" class="bg-finBg border border-finBorder rounded-xl px-2.5 py-2 text-xs text-white text-center focus:outline-none focus:border-finBlue" />
+            <input type="number" id="manual-food-fat" placeholder="Fett g" class="bg-finBg border border-finBorder rounded-xl px-2.5 py-2 text-xs text-white text-center focus:outline-none focus:border-finAmber" />
+          </div>
+          <button onclick="addManualFood()" class="w-full py-2.5 rounded-xl bg-finEmerald text-gray-950 text-xs font-extrabold hover:bg-emerald-400 transition">
+            Hinzufügen
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. MODAL: Übungsdatenbank zum Hinzufügen im Workout -->
+  <div id="exercise-picker-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-finCard border-t sm:border border-finBorder rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-finBorder flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Übung auswählen</h3>
+        <button onclick="closeModal('exercise-picker-modal')" class="p-2 rounded-xl bg-finBg text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <input type="text" id="exercise-search-input" oninput="renderExercisePickerList()" placeholder="Übung suchen (z.B. Bankdrücken, Klimmzüge...)" class="w-full bg-finBg border border-finBorder rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-finBlue" />
+
+        <!-- Muskelgruppen Filter -->
+        <div class="flex gap-1.5 overflow-x-auto pb-1" id="muscle-filter-chips">
+          <!-- Dynamisch -->
+        </div>
+
+        <!-- Übungsliste -->
+        <div id="exercise-picker-list" class="space-y-2 max-h-64 overflow-y-auto">
+          <!-- Dynamisch -->
+        </div>
+
+        <!-- Eigene Übung anlegen -->
+        <div class="pt-3 border-t border-finBorder flex gap-2">
+          <input type="text" id="new-custom-exercise-name" placeholder="Eigene Übung anlegen..." class="flex-1 bg-finBg border border-finBorder rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-finBlue" />
+          <select id="new-custom-exercise-muscle" class="bg-finBg border border-finBorder rounded-xl px-2 py-2 text-xs text-gray-300">
+            <option value="Brust">Brust</option>
+            <option value="Rücken">Rücken</option>
+            <option value="Schultern">Schultern</option>
+            <option value="Beine">Beine</option>
+            <option value="Arme">Arme</option>
+            <option value="Core">Core</option>
+          </select>
+          <button onclick="createAndSelectCustomExercise()" class="px-3 py-2 rounded-xl bg-finBlue text-white text-xs font-bold">
+            + Neu
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. MODAL: Neuen Split erstellen -->
+  <div id="create-split-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-finCard border border-finBorder rounded-3xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Neuen Trainings-Split erstellen</h3>
+        <button onclick="closeModal('create-split-modal')" class="p-1.5 text-gray-400 hover:text-white">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 mb-1">Name des Splits</label>
+        <input type="text" id="new-split-name" placeholder="z.B. Push A, Full Body, Arme & Schultern" class="w-full bg-finBg border border-finBorder rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-finBlue" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 mb-1.5">Übungen auswählen</label>
+        <div id="new-split-exercises-checklist" class="max-h-52 overflow-y-auto space-y-1.5 bg-finBg border border-finBorder rounded-xl p-2.5">
+          <!-- Dynamisch -->
+        </div>
+      </div>
+      <button onclick="saveNewSplit()" class="w-full py-3 rounded-xl bg-finBlue text-white text-sm font-bold hover:bg-blue-600 transition">
+        Split speichern
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. MODAL: Netlify Deployment & Function Anleitung -->
+  <div id="netlify-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-finCard border border-finBorder rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-finBorder flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">🚀 Netlify Hosting & KI-Setup</h3>
+        <button onclick="closeModal('netlify-modal')" class="p-1.5 text-gray-400 hover:text-white">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-xs text-gray-300 leading-relaxed">
+        <p>Diese Datei ist bereits komplett einsatzbereit! So bringst du sie in 2 Minuten kostenlos als deine private iPhone-App auf <strong>Netlify</strong> und nutzt deinen <code class="text-white">SMI_API_KEY</code>:</p>
+        <div class="bg-finBg border border-finBorder rounded-xl p-3 space-y-1.5">
+          <div class="font-bold text-white">1. Ordnerstruktur für Netlify:</div>
+          <pre class="text-[11px] text-finBlue overflow-x-auto">mein-fin-tracker/
+├── index.html   (diese Datei)
+└── netlify/
+    └── functions/
+        └── analyze-food.js</pre>
+        </div>
+        <div class="bg-finBg border border-finBorder rounded-xl p-3 space-y-1.5">
+          <div class="font-bold text-white">2. Environment Variable in Netlify setzen:</div>
+          <p class="text-[11px] text-gray-300">Gehe in Netlify auf <strong>Site configuration &rarr; Environment variables &rarr; Add a variable</strong> und lege <code class="text-finEmerald font-bold">SMI_API_KEY</code> mit deinem Schlüssel an. Danach neu deployen.</p>
+        </div>
+        <div class="bg-finBg border border-finBorder rounded-xl p-3 space-y-1.5">
+          <div class="font-bold text-white">3. Code für <code>netlify/functions/analyze-food.js</code>:</div>
+          <pre id="netlify-fn-code" class="text-[10px] text-gray-300 overflow-x-auto bg-black/40 p-2 rounded-lg">exports.handler = async (event) => {
+  if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+  }
+
+  try {
+    const body = JSON.parse(event.body || '{}');
+    const { imageBase64, mimeType, prompt, promptText, mode } = body;
+    const headerKey = event.headers?.['x-smi-api-key'] || event.headers?.['X-Smi-Api-Key'];
+    const apiKey = process.env.SMI_API_KEY || body.smiApiKey || headerKey;
+
+    if (!apiKey) {
+      return {
+        statusCode: 500,
+        body: JSON.stringify({ error: 'SMI_API_KEY ist in den Netlify Environment Variables nicht gesetzt.' })
+      };
+    }
+
+    const resolvedMode = mode || (imageBase64 ? 'meal' : 'text');
+    const systemPrompt = resolvedMode === 'label'
+      ? 'Lies diese Nährwerttabelle aus. Antworte NUR als JSON: {"name":"Produkt","grams":100,"kcal":0,"protein":0,"carbs":0,"fat":0}'
+      : 'Analysiere diese Mahlzeit oder Beschreibung & schätze das Gewicht in Gramm. Antworte NUR als JSON: {"name":"Gericht","grams":250,"kcal":0,"protein":0,"carbs":0,"fat":0}';
+
+    const userPrompt = prompt || promptText || systemPrompt;
+    const parts = [{ text: `${systemPrompt}\n${userPrompt}` }];
+
+    if (imageBase64) {
+      parts.push({
+        inlineData: {
+          mimeType: mimeType || 'image/jpeg',
+          data: imageBase64
+        }
+      });
+    }
+
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: { responseMimeType: 'application/json' }
+      })
+    });
+
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const parsed = JSON.parse(rawText);
+
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parsed)
+    };
+  } catch (err) {
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: 'Analyse fehlgeschlagen', details: err.message })
+    };
+  }
+};</pre>
+          <button onclick="copyNetlifyCode()" class="px-3 py-1.5 rounded-lg bg-finBlue text-white text-[11px] font-bold">Code kopieren</button>
+        </div>
+        <div class="bg-finBg border border-finBorder rounded-xl p-3 space-y-1.5">
+          <div class="font-bold text-white">Alternative: Cloudflare Worker mit <code>SMI_API_KEY</code></div>
+          <p class="text-[11px] text-gray-300">In Cloudflare unter <strong>Workers &amp; Pages &rarr; Create Worker</strong> einfügen und als Variable/Secret <code class="text-finEmerald font-bold">SMI_API_KEY</code> hinterlegen:</p>
+          <pre id="cf-worker-code" class="text-[10px] text-gray-300 overflow-x-auto bg-black/40 p-2 rounded-lg">export default {
+  async fetch(request, env) {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, x-smi-api-key'
+        }
+      });
+    }
+    if (request.method !== 'POST') {
+      return new Response(JSON.stringify({ error: 'Method Not Allowed' }), { status: 405 });
+    }
+    const body = await request.json();
+    const apiKey = env.SMI_API_KEY || body.smiApiKey || request.headers.get('x-smi-api-key');
+    if (!apiKey) {
+      return new Response(JSON.stringify({ error: 'SMI_API_KEY fehlt' }), { status: 500 });
+    }
+    const mode = body.mode || (body.imageBase64 ? 'meal' : 'text');
+    const sys = mode === 'label'
+      ? 'Lies diese Nährwerttabelle aus. Antworte NUR als JSON: {"name":"Produkt","grams":100,"kcal":0,"protein":0,"carbs":0,"fat":0}'
+      : 'Analysiere diese Mahlzeit oder Beschreibung & schätze Gramm. Antworte NUR als JSON: {"name":"Gericht","grams":250,"kcal":0,"protein":0,"carbs":0,"fat":0}';
+    const parts = [{ text: `${sys}\n${body.prompt || body.promptText || ''}` }];
+    if (body.imageBase64) {
+      parts.push({ inlineData: { mimeType: body.mimeType || 'image/jpeg', data: body.imageBase64 } });
+    }
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
+    });
+    const data = await res.json();
+    const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+    return new Response(JSON.stringify(parsed), {
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+};</pre>
+          <button onclick="copyWorkerCode()" class="px-3 py-1.5 rounded-lg bg-finEmerald text-gray-950 text-[11px] font-bold">Worker-Code kopieren</button>
+        </div>
+        <p><strong>Auf dem iPhone installieren:</strong> Öffne deine Seite in Safari → Teilen-Button → <em>„Zum Home-Bildschirm“</em>. Fertig!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT LOGIK (State, KI-Scanner, Live-Workout, Timer, Charts)     -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. INITIAL STATE & DATENSTRUKTUR (localStorage)
+    // =========================================================================
+    const STORAGE_KEY = 'fin_personal_tracker_v1';
+
+    const DEFAULT_EXERCISES = [
+      { id: 'ex_bench', name: 'Bankdrücken (Langhantel)', muscle: 'Brust' },
+      { id: 'ex_incline_db', name: 'Schrägbankdrücken (Kurzhantel)', muscle: 'Brust' },
+      { id: 'ex_cable_fly', name: 'Cable Flys (Kabelzug)', muscle: 'Brust' },
+      { id: 'ex_dips', name: 'Dips (Vorgebeugt)', muscle: 'Brust' },
+      { id: 'ex_lat_pull', name: 'Latzug (Breiter Griff)', muscle: 'Rücken' },
+      { id: 'ex_pullups', name: 'Klimmzüge', muscle: 'Rücken' },
+      { id: 'ex_barbell_row', name: 'Langhantelrudern', muscle: 'Rücken' },
+      { id: 'ex_cable_row', name: 'Kabelrudern (Eng)', muscle: 'Rücken' },
+      { id: 'ex_ohp', name: 'Schulterdrücken (Kurzhantel)', muscle: 'Schultern' },
+      { id: 'ex_lat_raise', name: 'Seitheben (Kurzhantel)', muscle: 'Schultern' },
+      { id: 'ex_face_pulls', name: 'Face Pulls', muscle: 'Schultern' },
+      { id: 'ex_squat', name: 'Kniebeugen (Langhantel)', muscle: 'Beine' },
+      { id: 'ex_leg_press', name: 'Beinpresse 45°', muscle: 'Beine' },
+      { id: 'ex_rdl', name: 'Rumänisches Kreuzheben (RDL)', muscle: 'Beine' },
+      { id: 'ex_leg_ext', name: 'Beinstrecker', muscle: 'Beine' },
+      { id: 'ex_leg_curl', name: 'Beinbeuger liegend', muscle: 'Beine' },
+      { id: 'ex_calf_raise', name: 'Wadenheben stehend', muscle: 'Beine' },
+      { id: 'ex_bicep_curl', name: 'Bizeps Curls (Kurzhantel)', muscle: 'Arme' },
+      { id: 'ex_hammer_curl', name: 'Hammer Curls', muscle: 'Arme' },
+      { id: 'ex_tricep_push', name: 'Trizeps Pushdowns (Seil)', muscle: 'Arme' },
+      { id: 'ex_french_press', name: 'French Press / Skullcrushers', muscle: 'Arme' },
+      { id: 'ex_hanging_leg', name: 'Hängendes Beinheben', muscle: 'Core' },
+      { id: 'ex_cable_crunch', name: 'Cable Crunches', muscle: 'Core' },
+      { id: 'ex_plank', name: 'Plank (Sekunden)', muscle: 'Core' }
+    ];
+
+    const DEFAULT_SPLITS = [
+      {
+        id: 'split_push',
+        name: 'Push (Brust, Schultern, Trizeps)',
+        exercises: ['ex_bench', 'ex_incline_db', 'ex_ohp', 'ex_lat_raise', 'ex_tricep_push']
+      },
+      {
+        id: 'split_pull',
+        name: 'Pull (Rücken, Hintere Schulter, Bizeps)',
+        exercises: ['ex_lat_pull', 'ex_barbell_row', 'ex_cable_row', 'ex_face_pulls', 'ex_bicep_curl']
+      },
+      {
+        id: 'split_legs',
+        name: 'Legs (Quads, Hamstrings, Waden)',
+        exercises: ['ex_squat', 'ex_rdl', 'ex_leg_press', 'ex_leg_curl', 'ex_calf_raise']
+      },
+      {
+        id: 'split_upper',
+        name: 'Upper Body (Oberkörper Fokus)',
+        exercises: ['ex_incline_db', 'ex_pullups', 'ex_ohp', 'ex_cable_row', 'ex_hammer_curl', 'ex_tricep_push']
+      },
+      {
+        id: 'split_core',
+        name: 'Core & Conditioning',
+        exercises: ['ex_hanging_leg', 'ex_cable_crunch', 'ex_plank']
+      }
+    ];
+
+    const DEFAULT_FAVORITES = [
+      { id: 'fav_1', name: 'Hähnchen-Innenfilets (200g)', grams: 200, kcal: 220, protein: 46, carbs: 0, fat: 3 },
+      { id: 'fav_2', name: 'High Protein Pudding (200g)', grams: 200, kcal: 152, protein: 20, carbs: 11, fat: 3 },
+      { id: 'fav_3', name: 'Reis gekocht (150g)', grams: 150, kcal: 195, protein: 4, carbs: 42, fat: 0.5 },
+      { id: 'fav_4', name: 'Haferflocken (80g)', grams: 80, kcal: 296, protein: 10.5, carbs: 47, fat: 5.5 },
+      { id: 'fav_5', name: 'Whey Protein Shake (30g)', grams: 30, kcal: 118, protein: 24, carbs: 1.8, fat: 1.5 },
+      { id: 'fav_6', name: 'Magerquark (250g)', grams: 250, kcal: 168, protein: 30, carbs: 10, fat: 0.8 }
+    ];
+
+    let appState = loadAppState();
+    let currentDateOffset = 0; // 0 = Heute, -1 = Gestern, +1 = Morgen
+    let activeMealTarget = 'Mittagessen';
+    let currentScanMode = 'plate'; // 'plate' | 'label'
+    let uploadedImageBase64 = null;
+    let uploadedImageMime = 'image/jpeg';
+
+    // Basiswerte pro 100g für Live-Umrechnung im KI-Scanner
+    let currentScanPer100g = { kcal: 150, protein: 20, carbs: 10, fat: 3 };
+
+    // Live-Workout Timer & Pausentimer Variablen
+    let workoutTimerInterval = null;
+    let restTimerInterval = null;
+    let restSecondsRemaining = 0;
+    let restSecondsTotal = 90;
+    let selectedMuscleFilter = 'Alle';
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            goals: parsed.goals || { kcal: 1800, protein: 160, carbs: 170, fat: 50, water: 3000 },
+            days: parsed.days || {},
+            favorites: parsed.favorites || DEFAULT_FAVORITES,
+            exercises: parsed.exercises || DEFAULT_EXERCISES,
+            splits: parsed.splits || DEFAULT_SPLITS,
+            workoutHistory: parsed.workoutHistory || [],
+            prs: parsed.prs || {}, // { exerciseId: { weight: 100, reps: 8, est1RM: 126.7, date: '2026-12-01' } }
+            weightLog: parsed.weightLog || [
+              { date: getFormattedDateKey(-10), weight: 82.4 },
+              { date: getFormattedDateKey(-5), weight: 81.8 },
+              { date: getFormattedDateKey(0), weight: 81.2 }
+            ],
+            activeWorkout: parsed.activeWorkout || null,
+            customSmiKey: parsed.customSmiKey || ''
+          };
+        }
+      } catch (e) {
+        console.error('Fehler beim Laden des Speichers:', e);
+      }
+      return {
+        goals: { kcal: 1800, protein: 160, carbs: 170, fat: 50, water: 3000 },
+        days: {},
+        favorites: DEFAULT_FAVORITES,
+        exercises: DEFAULT_EXERCISES,
+        splits: DEFAULT_SPLITS,
+        workoutHistory: [],
+        prs: {},
+        weightLog: [
+          { date: getFormattedDateKey(-10), weight: 82.4 },
+          { date: getFormattedDateKey(-5), weight: 81.8 },
+          { date: getFormattedDateKey(0), weight: 81.2 }
+        ],
+        activeWorkout: null,
+        customSmiKey: ''
+      };
+    }
+
+    function saveAppState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Speicher voll! Bitte Backup exportieren.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 2. HELPER: DATUM, TOASTS & NAVIGATION
+    // =========================================================================
+    function getFormattedDateKey(offset = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return d.toISOString().split('T')[0];
+    }
+
+    function getDayData(dateKey) {
+      if (!appState.days[dateKey]) {
+        appState.days[dateKey] = {
+          meals: {
+            'Frühstück': [],
+            'Mittagessen': [],
+            'Abendessen': [],
+            'Snacks': []
+          },
+          water: 0,
+          burnedKcal: 0,
+          workoutTitle: ''
+        };
+      }
+      return appState.days[dateKey];
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgColors = {
+        success: 'bg-finEmerald text-gray-950 font-bold',
+        error: 'bg-finRed text-white font-bold',
+        info: 'bg-finCard border border-finBlue text-white font-semibold',
+        pr: 'bg-gradient-to-r from-amber-500 to-yellow-400 text-gray-950 font-extrabold shadow-xl'
+      };
+      toast.className = `px-4 py-3 rounded-2xl text-xs shadow-2xl text-center transform transition-all duration-300 translate-y-0 ${bgColors[type] || bgColors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function switchTab(tabName) {
+      const tabs = ['heute', 'training', 'scanner', 'stats', 'goals'];
+      tabs.forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (el) el.classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isTarget = btn.dataset.tab === tabName;
+        if (btn.dataset.tab !== 'scanner') {
+          btn.classList.toggle('text-finBlue', isTarget);
+          btn.classList.toggle('text-gray-400', !isTarget);
+        }
+      });
+
+      if (tabName === 'heute') renderDashboard();
+      if (tabName === 'training') renderTrainingTab();
+      if (tabName === 'stats') renderStatsTab();
+      if (tabName === 'goals') renderGoalsTab();
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'create-split-modal') renderNewSplitChecklist();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 3. TAB 1: HEUTE (DASHBOARD, RING, MAKROS, WASSER, MAHLZEITEN)
+    // =========================================================================
+    function changeDate(delta) {
+      currentDateOffset += delta;
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const dateKey = getFormattedDateKey(currentDateOffset);
+      const dayData = getDayData(dateKey);
+
+      // Datumsanzeige aktualisieren
+      const dateObj = new Date();
+      dateObj.setDate(dateObj.getDate() + currentDateOffset);
+      const labelEl = document.getElementById('selected-date-label');
+      const subEl = document.getElementById('selected-date-sub');
+
+      if (currentDateOffset === 0) labelEl.textContent = 'Heute';
+      else if (currentDateOffset === -1) labelEl.textContent = 'Gestern';
+      else if (currentDateOffset === 1) labelEl.textContent = 'Morgen';
+      else labelEl.textContent = dateObj.toLocaleDateString('de-DE', { weekday: 'long' });
+
+      subEl.textContent = dateObj.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+      document.getElementById('header-subtitle').textContent = `${labelEl.textContent} • Fokus & Disziplin`;
+
+      // Gesamte Kalorien & Makros berechnen
+      let totalKcal = 0, totalProtein = 0, totalCarbs = 0, totalFat = 0;
+      Object.values(dayData.meals).forEach(items => {
+        items.forEach(item => {
+          totalKcal += Number(item.kcal) || 0;
+          totalProtein += Number(item.protein) || 0;
+          totalCarbs += Number(item.carbs) || 0;
+          totalFat += Number(item.fat) || 0;
+        });
+      });
+
+      const goalKcal = appState.goals.kcal;
+      const burned = dayData.burnedKcal || 0;
+      const effectiveGoal = goalKcal + burned;
+      const remaining = effectiveGoal - totalKcal;
+
+      // Kalorien-Ring aktualisieren
+      const circle = document.getElementById('calorie-ring-circle');
+      const radius = 50;
+      const circumference = 2 * Math.PI * radius; // 314.16
+      const ratio = Math.min(Math.max(totalKcal / effectiveGoal, 0), 1);
+      circle.style.strokeDashoffset = circumference - ratio * circumference;
+      circle.classList.toggle('text-finRed', remaining < 0);
+      circle.classList.toggle('text-finBlue', remaining >= 0);
+
+      document.getElementById('cal-remaining').textContent = Math.abs(Math.round(remaining)).toLocaleString('de-DE');
+      document.getElementById('cal-remaining-label').textContent = remaining >= 0 ? 'Übrig kcal' : 'Drüber kcal';
+      document.getElementById('cal-goal-display').textContent = `${goalKcal.toLocaleString('de-DE')} kcal`;
+      document.getElementById('cal-eaten-display').textContent = `${Math.round(totalKcal).toLocaleString('de-DE')} kcal`;
+      document.getElementById('cal-burned-display').textContent = `+${Math.round(burned)} kcal`;
+
+      // Makro-Balken aktualisieren
+      updateMacroBar('protein', totalProtein, appState.goals.protein);
+      updateMacroBar('carbs', totalCarbs, appState.goals.carbs);
+      updateMacroBar('fat', totalFat, appState.goals.fat);
+
+      // Wasser aktualisieren
+      const waterGoal = appState.goals.water || 3000;
+      const waterPct = Math.min((dayData.water / waterGoal) * 100, 100);
+      document.getElementById('water-text').textContent = `${dayData.water.toLocaleString('de-DE')} ml / ${waterGoal.toLocaleString('de-DE')} ml`;
+      document.getElementById('water-bar').style.width = `${waterPct}%`;
+
+      // Workout-Karte für Heute
+      const workoutTitleEl = document.getElementById('today-workout-title');
+      if (dayData.workoutTitle) {
+        workoutTitleEl.innerHTML = `<span class="text-finEmerald">✓ ${dayData.workoutTitle}</span>`;
+      } else {
+        workoutTitleEl.textContent = 'Noch kein Workout geloggt';
+      }
+
+      // Mahlzeiten-Sektionen rendern
+      renderMealsList(dayData);
+    }
+
+    function updateMacroBar(type, current, goal) {
+      const pct = goal > 0 ? Math.min(Math.round((current / goal) * 100), 100) : 0;
+      document.getElementById(`macro-${type}-pct`).textContent = `${pct}%`;
+      document.getElementById(`macro-${type}-bar`).style.width = `${pct}%`;
+      document.getElementById(`macro-${type}-text`).textContent = `${Math.round(current)} / ${goal}g`;
+    }
+
+    function addWater(amount) {
+      const dateKey = getFormattedDateKey(currentDateOffset);
+      const dayData = getDayData(dateKey);
+      dayData.water = Math.max(0, (dayData.water || 0) + amount);
+      saveAppState();
+      renderDashboard();
+    }
+
+    function renderMealsList(dayData) {
+      const container = document.getElementById('meals-container');
+      const mealConfigs = [
+        { key: 'Frühstück', icon: '🌅' },
+        { key: 'Mittagessen', icon: '☀️' },
+        { key: 'Abendessen', icon: '🌙' },
+        { key: 'Snacks', icon: '🍎' }
+      ];
+
+      container.innerHTML = mealConfigs.map(m => {
+        const items = dayData.meals[m.key] || [];
+        const mealKcal = items.reduce((sum, i) => sum + (Number(i.kcal) || 0), 0);
+        const mealProtein = items.reduce((sum, i) => sum + (Number(i.protein) || 0), 0);
+
+        const itemsHtml = items.length === 0
+          ? `<div class="text-xs text-gray-500 py-2">Noch nichts eingetragen</div>`
+          : items.map((item, idx) => `
+            <div class="flex items-center justify-between py-2 border-t border-finBorder/50">
+              <div class="pr-2">
+                <div class="text-xs font-semibold text-gray-200">${item.name}</div>
+                <div class="text-[11px] text-gray-400">
+                  <span class="text-finEmerald font-medium">${Math.round(item.protein)}g P</span> • 
+                  <span class="text-finBlue">${Math.round(item.carbs)}g C</span> • 
+                  <span class="text-finAmber">${Math.round(item.fat)}g F</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-bold text-white">${Math.round(item.kcal)} kcal</span>
+                <button onclick="removeMealItem('${m.key}', ${idx})" class="text-gray-500 hover:text-finRed p-1 text-xs" title="Löschen">✕</button>
+              </div>
+            </div>
+          `).join('');
+
+        return `
+          <div class="bg-finCard border border-finBorder rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <span class="text-base">${m.icon}</span>
+                <div>
+                  <h3 class="text-sm font-bold text-white">${m.key}</h3>
+                  <p class="text-[11px] text-gray-400">${Math.round(mealKcal)} kcal • ${Math.round(mealProtein)}g Protein</p>
+                </div>
+              </div>
+              <button onclick="openAddFoodModal('${m.key}')" class="w-8 h-8 rounded-xl bg-finBlue/15 text-finBlue hover:bg-finBlue hover:text-white font-bold flex items-center justify-center transition active:scale-95">
+                +
+              </button>
+            </div>
+            <div>${itemsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openAddFoodModal(mealType) {
+      activeMealTarget = mealType;
+      document.getElementById('modal-meal-title').textContent = `Zu ${mealType} hinzufügen`;
+      renderFavoritesInModal();
+      openModal('add-food-modal');
+    }
+
+    function renderFavoritesInModal() {
+      const list = document.getElementById('favorites-list');
+      list.innerHTML = appState.favorites.map(fav => `
+        <div class="flex items-center justify-between bg-finBg border border-finBorder rounded-xl p-2.5">
+          <div>
+            <div class="text-xs font-bold text-white">${fav.name}</div>
+            <div class="text-[11px] text-gray-400">${fav.kcal} kcal • ${fav.protein}g P • ${fav.carbs}g C • ${fav.fat}g F</div>
+          </div>
+          <button onclick="addFavoriteToMeal('${fav.id}')" class="px-3 py-1.5 rounded-lg bg-finBlue text-white text-xs font-bold hover:bg-blue-600 active:scale-95 transition">
+            + Loggen
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addFavoriteToMeal(favId) {
+      const fav = appState.favorites.find(f => f.id === favId);
+      if (!fav) return;
+      const dateKey = getFormattedDateKey(currentDateOffset);
+      const dayData = getDayData(dateKey);
+      dayData.meals[activeMealTarget].push({
+        name: fav.name,
+        kcal: fav.kcal,
+        protein: fav.protein,
+        carbs: fav.carbs,
+        fat: fav.fat
+      });
+      saveAppState();
+      closeModal('add-food-modal');
+      renderDashboard();
+      showToast(`${fav.name} hinzugefügt!`, 'success');
+    }
+
+    function addManualFood() {
+      const name = document.getElementById('manual-food-name').value.trim();
+      const kcal = parseFloat(document.getElementById('manual-food-kcal').value) || 0;
+      const protein = parseFloat(document.getElementById('manual-food-protein').value) || 0;
+      const carbs = parseFloat(document.getElementById('manual-food-carbs').value) || 0;
+      const fat = parseFloat(document.getElementById('manual-food-fat').value) || 0;
+
+      if (!name) {
+        showToast('Bitte einen Namen eingeben', 'error');
+        return;
+      }
+
+      const dateKey = getFormattedDateKey(currentDateOffset);
+      const dayData = getDayData(dateKey);
+      dayData.meals[activeMealTarget].push({ name, kcal, protein, carbs, fat });
+      saveAppState();
+
+      document.getElementById('manual-food-name').value = '';
+      document.getElementById('manual-food-kcal').value = '';
+      document.getElementById('manual-food-protein').value = '';
+      document.getElementById('manual-food-carbs').value = '';
+      document.getElementById('manual-food-fat').value = '';
+
+      closeModal('add-food-modal');
+      renderDashboard();
+      showToast(`${name} eingetragen!`, 'success');
+    }
+
+    function removeMealItem(mealType, index) {
+      const dateKey = getFormattedDateKey(currentDateOffset);
+      const dayData = getDayData(dateKey);
+      dayData.meals[mealType].splice(index, 1);
+      saveAppState();
+      renderDashboard();
+    }
+
+    // =========================================================================
+    // 4. TAB 2: KI-SCANNER (Foto-Analyse, Nährwert-Label & Text-KI)
+    // =========================================================================
+    function setScanMode(mode) {
+      currentScanMode = mode;
+      const btnPlate = document.getElementById('scan-mode-plate');
+      const btnLabel = document.getElementById('scan-mode-label');
+      const hint = document.getElementById('scan-mode-hint');
+
+      if (mode === 'plate') {
+        btnPlate.className = 'py-2 px-3 rounded-xl text-xs font-bold bg-finBlue text-white transition';
+        btnLabel.className = 'py-2 px-3 rounded-xl text-xs font-bold text-gray-400 hover:text-white transition';
+        hint.textContent = 'KI erkennt Zutaten, schätzt Gramm & berechnet Makros';
+      } else {
+        btnLabel.className = 'py-2 px-3 rounded-xl text-xs font-bold bg-finBlue text-white transition';
+        btnPlate.className = 'py-2 px-3 rounded-xl text-xs font-bold text-gray-400 hover:text-white transition';
+        hint.textContent = 'Fotografiere die Nährwert-Tabelle auf der Verpackung';
+      }
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      uploadedImageMime = file.type || 'image/jpeg';
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const dataUrl = e.target.result;
+        document.getElementById('image-preview').src = dataUrl;
+        document.getElementById('image-preview-wrapper').classList.remove('hidden');
+        document.getElementById('upload-placeholder').classList.add('hidden');
+        document.getElementById('image-action-buttons').classList.remove('hidden');
+        uploadedImageBase64 = dataUrl.split(',')[1];
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function callGeminiNutritionAPI({ imageBase64 = null, mimeType = 'image/jpeg', promptText = '' }) {
+      const mode = currentScanMode === 'label' ? 'label' : (imageBase64 ? 'meal' : 'text');
+      const systemInstruction = mode === 'label'
+        ? 'Du bist ein präziser Ernährungs-Scanner. Lies die Nährwerttabelle auf dem Bild aus. Gib die Werte für eine typische Portion (oder 100g) zurück. Antworte AUSSCHLIESSLICH als JSON-Objekt mit diesen Feldern: {"name": "Produktname auf Deutsch", "grams": 100, "kcal": 0, "protein": 0, "carbs": 0, "fat": 0}.'
+        : 'Du bist ein hochpräziser KI-Ernährungscoach wie in der fin App. Analysiere das Essen (Foto oder Beschreibung), schätze das realistische Gesamtgewicht in Gramm und berechne Kalorien, Eiweiß, Kohlenhydrate und Fett. Antworte AUSSCHLIESSLICH als JSON-Objekt mit diesen Feldern: {"name": "Gericht auf Deutsch", "grams": 250, "kcal": 0, "protein": 0, "carbs": 0, "fat": 0}.';
+
+      const smiKey = (appState.customSmiKey || '').trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (smiKey) {
+        headers['x-smi-api-key'] = smiKey;
+      }
+
+      // 1. Primärer Weg: Netlify Serverless Function mit process.env.SMI_API_KEY
+      try {
+        const netlifyRes = await fetch('/.netlify/functions/analyze-food', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            imageBase64,
+            mimeType,
+            prompt: promptText || systemInstruction,
+            promptText: promptText || systemInstruction,
+            mode,
+            smiApiKey: smiKey || undefined
+          })
+        });
+        if (netlifyRes.ok) {
+          const data = await netlifyRes.json();
+          if (data && data.name && typeof data.kcal === 'number') {
+            return { ...data, source: 'Netlify KI-Backend (SMI_API_KEY)' };
+          }
+        }
+      } catch (e) {
+        // Fallback auf lokalen Demo-Schätzer, wenn noch kein Backend deployt ist
+      }
+
+      // 2. Lokaler Fallback / Demo-Schätzer (damit die App sofort testbar bleibt)
+      await new Promise(r => setTimeout(r, 800));
+      if (promptText) {
+        return simulateSmartTextNutrition(promptText);
+      }
+      if (currentScanMode === 'label') {
+        return {
+          name: 'High Protein Pudding Schoko (Label-Scan)',
+          grams: 200,
+          kcal: 152,
+          protein: 20,
+          carbs: 11,
+          fat: 3,
+          source: 'Demo-Schätzer (SMI_API_KEY auf Netlify setzen)'
+        };
+      }
+      return {
+        name: 'Hähnchenbrustfilet mit Basmatireis & Brokkoli',
+        grams: 420,
+        kcal: 510,
+        protein: 52,
+        carbs: 56,
+        fat: 7.5,
+        source: 'Demo-Schätzer (SMI_API_KEY auf Netlify setzen)'
+      };
+    }
+
+    function simulateSmartTextNutrition(text) {
+      const lower = text.toLowerCase();
+      let grams = 250, kcal = 350, protein = 30, carbs = 35, fat = 8;
+      const gramMatch = lower.match(/(\d+)\s*g/);
+      if (gramMatch) grams = parseInt(gramMatch[1], 10);
+
+      if (lower.includes('hähnchen') || lower.includes('chicken') || lower.includes('pute')) {
+        kcal = Math.round(grams * 1.15);
+        protein = Math.round(grams * 0.23);
+        carbs = 0;
+        fat = Math.round(grams * 0.02);
+      } else if (lower.includes('reis')) {
+        kcal = Math.round(grams * 1.3);
+        protein = Math.round(grams * 0.027);
+        carbs = Math.round(grams * 0.28);
+        fat = Math.round(grams * 0.003);
+      } else if (lower.includes('hafer')) {
+        kcal = Math.round(grams * 3.7);
+        protein = Math.round(grams * 0.13);
+        carbs = Math.round(grams * 0.59);
+        fat = Math.round(grams * 0.07);
+      }
+      return {
+        name: text.charAt(0).toUpperCase() + text.slice(1),
+        grams,
+        kcal,
+        protein,
+        carbs,
+        fat,
+        source: 'KI-Textschätzung'
+      };
+    }
+
+    async function analyzeFoodImage() {
+      if (!uploadedImageBase64) {
+        showToast('Bitte zuerst ein Foto auswählen', 'error');
+        return;
+      }
+      document.getElementById('ai-loading-card').classList.remove('hidden');
+      document.getElementById('ai-result-card').classList.add('hidden');
+
+      const data = await callGeminiNutritionAPI({
+        imageBase64: uploadedImageBase64,
+        mimeType: uploadedImageMime
+      });
+
+      document.getElementById('ai-loading-card').classList.add('hidden');
+      populateScanResult(data);
+    }
+
+    async function analyzeFoodText() {
+      const promptText = document.getElementById('food-text-prompt').value.trim();
+      if (!promptText) {
+        showToast('Bitte beschreibe deine Mahlzeit', 'error');
+        return;
+      }
+      document.getElementById('ai-loading-card').classList.remove('hidden');
+      document.getElementById('ai-result-card').classList.add('hidden');
+
+      const data = await callGeminiNutritionAPI({ promptText });
+
+      document.getElementById('ai-loading-card').classList.add('hidden');
+      populateScanResult(data);
+    }
+
+    function populateScanResult(data) {
+      const grams = data.grams || 100;
+      const factor = 100 / grams;
+      currentScanPer100g = {
+        kcal: (data.kcal || 0) * factor,
+        protein: (data.protein || 0) * factor,
+        carbs: (data.carbs || 0) * factor,
+        fat: (data.fat || 0) * factor
+      };
+
+      document.getElementById('ai-source-badge').textContent = data.source || 'KI-Analyse';
+      document.getElementById('res-food-name').value = data.name || 'Erkannte Mahlzeit';
+      document.getElementById('res-grams').value = Math.round(grams);
+      document.getElementById('res-kcal').value = Math.round(data.kcal || 0);
+      document.getElementById('res-protein').value = Number((data.protein || 0).toFixed(1));
+      document.getElementById('res-carbs').value = Number((data.carbs || 0).toFixed(1));
+      document.getElementById('res-fat').value = Number((data.fat || 0).toFixed(1));
+
+      document.getElementById('ai-result-card').classList.remove('hidden');
+      document.getElementById('ai-result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function adjustResultGrams(delta) {
+      const input = document.getElementById('res-grams');
+      const next = Math.max(10, (parseFloat(input.value) || 100) + delta);
+      input.value = next;
+      recalculateMacrosFromGrams();
+    }
+
+    function recalculateMacrosFromGrams() {
+      const grams = parseFloat(document.getElementById('res-grams').value) || 0;
+      const ratio = grams / 100;
+      document.getElementById('res-kcal').value = Math.round(currentScanPer100g.kcal * ratio);
+      document.getElementById('res-protein').value = (currentScanPer100g.protein * ratio).toFixed(1);
+      document.getElementById('res-carbs').value = (currentScanPer100g.carbs * ratio).toFixed(1);
+      document.getElementById('res-fat').value = (currentScanPer100g.fat * ratio).toFixed(1);
+    }
+
+    function syncBasePer100g() {
+      const grams = parseFloat(document.getElementById('res-grams').value) || 100;
+      if (grams <= 0) return;
+      const factor = 100 / grams;
+      currentScanPer100g = {
+        kcal: (parseFloat(document.getElementById('res-kcal').value) || 0) * factor,
+        protein: (parseFloat(document.getElementById('res-protein').value) || 0) * factor,
+        carbs: (parseFloat(document.getElementById('res-carbs').value) || 0) * factor,
+        fat: (parseFloat(document.getElementById('res-fat').value) || 0) * factor
+      };
+    }
+
+    function addScannedFoodToDiary() {
+      const name = document.getElementById('res-food-name').value.trim() || 'KI-Mahlzeit';
+      const grams = parseInt(document.getElementById('res-grams').value, 10) || 100;
+      const kcal = parseFloat(document.getElementById('res-kcal').value) || 0;
+      const protein = parseFloat(document.getElementById('res-protein').value) || 0;
+      const carbs = parseFloat(document.getElementById('res-carbs').value) || 0;
+      const fat = parseFloat(document.getElementById('res-fat').value) || 0;
+      const mealType = document.getElementById('res-meal-type').value;
+
+      const dateKey = getFormattedDateKey(currentDateOffset);
+      const dayData = getDayData(dateKey);
+      dayData.meals[mealType].push({
+        name: `${name} (${grams}g)`,
+        kcal,
+        protein,
+        carbs,
+        fat
+      });
+
+      saveAppState();
+      showToast(`${name} zu ${mealType} hinzugefügt!`, 'success');
+      switchTab('heute');
+    }
+
+    function saveScannedFoodAsFavorite() {
+      const name = document.getElementById('res-food-name').value.trim() || 'Favorit';
+      const grams = parseInt(document.getElementById('res-grams').value, 10) || 100;
+      const kcal = parseFloat(document.getElementById('res-kcal').value) || 0;
+      const protein = parseFloat(document.getElementById('res-protein').value) || 0;
+      const carbs = parseFloat(document.getElementById('res-carbs').value) || 0;
+      const fat = parseFloat(document.getElementById('res-fat').value) || 0;
+
+      appState.favorites.unshift({
+        id: 'fav_' + Date.now(),
+        name: `${name} (${grams}g)`,
+        grams,
+        kcal,
+        protein,
+        carbs,
+        fat
+      });
+      saveAppState();
+      showToast('Als Favorit gespeichert!', 'success');
+    }
+
+    // =========================================================================
+    // 5. TAB 3: WORKOUT-TRACKER (Splits, Live-Workout, Pausentimer, PRs)
+    // =========================================================================
+    function renderTrainingTab() {
+      if (appState.activeWorkout) {
+        document.getElementById('workout-hub-view').classList.add('hidden');
+        document.getElementById('active-workout-view').classList.remove('hidden');
+        renderActiveWorkoutView();
+        startWorkoutStopwatch();
+      } else {
+        document.getElementById('workout-hub-view').classList.remove('hidden');
+        document.getElementById('active-workout-view').classList.add('hidden');
+        renderSplitsList();
+        renderWorkoutHistory();
+      }
+    }
+
+    function renderSplitsList() {
+      const container = document.getElementById('splits-list');
+      container.innerHTML = appState.splits.map(split => {
+        const exNames = split.exercises
+          .map(id => appState.exercises.find(e => e.id === id)?.name)
+          .filter(Boolean)
+          .join(' • ');
+
+        return `
+          <div class="bg-finCard border border-finBorder rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-white">${split.name}</h3>
+                <p class="text-xs text-gray-400 line-clamp-2 mt-0.5">${exNames || 'Keine Übungen'}</p>
+              </div>
+              <button onclick="deleteSplit('${split.id}')" class="text-gray-500 hover:text-finRed text-xs p-1" title="Split löschen">✕</button>
+            </div>
+            <button onclick="startWorkoutFromSplit('${split.id}')" class="w-full py-2.5 rounded-xl bg-finBlue/15 border border-finBlue/30 text-finBlue hover:bg-finBlue hover:text-white text-xs font-bold transition active:scale-95">
+              ▶ Workout starten
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWorkoutHistory() {
+      const container = document.getElementById('workout-history-list');
+      if (appState.workoutHistory.length === 0) {
+        container.innerHTML = `<div class="bg-finCard border border-finBorder rounded-2xl p-4 text-center text-xs text-gray-500">Noch keine abgeschlossenen Workouts vorhanden. Starte dein erstes Training!</div>`;
+        return;
+      }
+
+      container.innerHTML = appState.workoutHistory.slice(0, 6).map(w => `
+        <div class="bg-finCard border border-finBorder rounded-2xl p-3.5 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-white">${w.name}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">${w.date} • ${w.durationMin} Min • ${w.totalSets} Sätze</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-extrabold text-finEmerald">${w.totalVolume.toLocaleString('de-DE')} kg</div>
+            <div class="text-[10px] text-gray-400">~${w.burnedKcal} kcal</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function getLastPerformanceForExercise(exerciseId) {
+      for (const session of appState.workoutHistory) {
+        const found = session.exercises?.find(e => e.exerciseId === exerciseId);
+        if (found && found.sets?.length > 0) {
+          const bestSet = found.sets.reduce((best, s) => (s.weight > best.weight ? s : best), found.sets[0]);
+          return { weight: bestSet.weight, reps: bestSet.reps };
+        }
+      }
+      return null;
+    }
+
+    function startEmptyWorkout() {
+      appState.activeWorkout = {
+        name: 'Freies Workout',
+        startTime: Date.now(),
+        exercises: []
+      };
+      saveAppState();
+      renderTrainingTab();
+    }
+
+    function startWorkoutFromSplit(splitId) {
+      const split = appState.splits.find(s => s.id === splitId);
+      if (!split) return;
+
+      appState.activeWorkout = {
+        name: split.name,
+        startTime: Date.now(),
+        exercises: split.exercises.map(exId => {
+          const prev = getLastPerformanceForExercise(exId);
+          return {
+            exerciseId: exId,
+            sets: [
+              { weight: prev ? prev.weight : 20, reps: prev ? prev.reps : 10, done: false, isPR: false },
+              { weight: prev ? prev.weight : 20, reps: prev ? prev.reps : 10, done: false, isPR: false },
+              { weight: prev ? prev.weight : 20, reps: prev ? prev.reps : 10, done: false, isPR: false }
+            ]
+          };
+        })
+      };
+      saveAppState();
+      renderTrainingTab();
+    }
+
+    function startWorkoutStopwatch() {
+      if (workoutTimerInterval) clearInterval(workoutTimerInterval);
+      const pill = document.getElementById('active-workout-pill');
+      pill.classList.remove('hidden');
+      pill.classList.add('flex');
+
+      const update = () => {
+        if (!appState.activeWorkout) {
+          clearInterval(workoutTimerInterval);
+          pill.classList.add('hidden');
+          pill.classList.remove('flex');
+          return;
+        }
+        const elapsedSec = Math.floor((Date.now() - appState.activeWorkout.startTime) / 1000);
+        const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+        const secs = String(elapsedSec % 60).padStart(2, '0');
+        const formatted = `${mins}:${secs}`;
+        const swEl = document.getElementById('workout-stopwatch');
+        if (swEl) swEl.textContent = formatted;
+        document.getElementById('pill-timer').textContent = formatted;
+      };
+      update();
+      workoutTimerInterval = setInterval(update, 1000);
+    }
+
+    // Pausentimer Logik
+    function startRestTimer(seconds) {
+      if (restTimerInterval) clearInterval(restTimerInterval);
+      restSecondsTotal = seconds;
+      restSecondsRemaining = seconds;
+      updateRestTimerUI();
+
+      restTimerInterval = setInterval(() => {
+        restSecondsRemaining--;
+        updateRestTimerUI();
+        if (restSecondsRemaining <= 0) {
+          clearInterval(restTimerInterval);
+          playTimerBeep();
+          showToast('⏱️ Pause vorbei! Nächster Satz!', 'info');
+        }
+      }, 1000);
+    }
+
+    function stopRestTimer() {
+      if (restTimerInterval) clearInterval(restTimerInterval);
+      restSecondsRemaining = 0;
+      document.getElementById('rest-timer-display').textContent = '00:00';
+      document.getElementById('rest-timer-bar').style.width = '0%';
+    }
+
+    function updateRestTimerUI() {
+      const mins = String(Math.floor(Math.max(0, restSecondsRemaining) / 60)).padStart(2, '0');
+      const secs = String(Math.max(0, restSecondsRemaining) % 60).padStart(2, '0');
+      document.getElementById('rest-timer-display').textContent = `${mins}:${secs}`;
+      const pct = restSecondsTotal > 0 ? (restSecondsRemaining / restSecondsTotal) * 100 : 0;
+      document.getElementById('rest-timer-bar').style.width = `${pct}%`;
+    }
+
+    function playTimerBeep() {
+      try {
+        if (window.Tone) {
+          const synth = new Tone.Synth().toDestination();
+          synth.triggerAttackRelease('C5', '8n');
+          setTimeout(() => synth.triggerAttackRelease('G5', '4n'), 180);
+        }
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      } catch (e) {
+        // Fallback falls Audio-Kontext noch nicht aktiv
+      }
+    }
+
+    function renderActiveWorkoutView() {
+      const workout = appState.activeWorkout;
+      if (!workout) return;
+
+      document.getElementById('active-workout-name').value = workout.name;
+      document.getElementById('active-workout-name').oninput = (e) => {
+        workout.name = e.target.value;
+        saveAppState();
+      };
+
+      // Live Volumen & Sätze berechnen
+      let totalVol = 0;
+      let completedSets = 0;
+      workout.exercises.forEach(ex => {
+        ex.sets.forEach(s => {
+          if (s.done) {
+            totalVol += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+            completedSets++;
+          }
+        });
+      });
+      document.getElementById('workout-live-volume').textContent = `${Math.round(totalVol).toLocaleString('de-DE')} kg Volumen`;
+      document.getElementById('workout-live-sets').textContent = `${completedSets} Sätze`;
+
+      const container = document.getElementById('active-exercises-container');
+      container.innerHTML = workout.exercises.map((exObj, exIdx) => {
+        const meta = appState.exercises.find(e => e.id === exObj.exerciseId) || { name: 'Übung', muscle: '' };
+        const prev = getLastPerformanceForExercise(exObj.exerciseId);
+        const prevText = prev ? `${prev.weight} kg × ${prev.reps}` : 'Erstes Mal';
+
+        const setsHtml = exObj.sets.map((s, sIdx) => `
+          <div class="grid grid-cols-12 gap-2 items-center py-1.5 ${s.done ? 'opacity-90' : ''}">
+            <div class="col-span-2 text-center">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-finBg text-xs font-bold text-gray-300">${sIdx + 1}</span>
+            </div>
+            <div class="col-span-3 text-center text-[11px] text-gray-400 font-medium">${prevText}</div>
+            <div class="col-span-3">
+              <input type="number" step="0.5" value="${s.weight}" onchange="updateSetField(${exIdx}, ${sIdx}, 'weight', this.value)" class="w-full bg-finBg border ${s.isPR ? 'border-finAmber text-finAmber' : 'border-finBorder text-white'} rounded-xl py-1.5 text-center text-sm font-bold focus:outline-none focus:border-finBlue" />
+            </div>
+            <div class="col-span-2">
+              <input type="number" value="${s.reps}" onchange="updateSetField(${exIdx}, ${sIdx}, 'reps', this.value)" class="w-full bg-finBg border border-finBorder rounded-xl py-1.5 text-center text-sm font-bold text-white focus:outline-none focus:border-finBlue" />
+            </div>
+            <div class="col-span-2 flex justify-center">
+              <button onclick="toggleSetDone(${exIdx}, ${sIdx})" class="w-8 h-8 rounded-xl flex items-center justify-center font-bold transition active:scale-90 ${s.done ? 'bg-finEmerald text-gray-950 shadow-md shadow-emerald-500/20' : 'bg-finBg border border-finBorder text-gray-500 hover:text-white'}">
+                ✓
+              </button>
+            </div>
+            ${s.isPR ? `<div class="col-span-12 text-right pr-2 -mt-1"><span class="text-[10px] font-extrabold text-finAmber">🏆 NEUER PR!</span></div>` : ''}
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-finCard border border-finBorder rounded-3xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h4 class="text-sm font-extrabold text-finBlue">${meta.name}</h4>
+                <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">${meta.muscle}</span>
+              </div>
+              <button onclick="removeExerciseFromWorkout(${exIdx})" class="text-xs text-gray-500 hover:text-finRed p-1">Entfernen</button>
+            </div>
+
+            <!-- Tabellenkopf -->
+            <div class="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-gray-400 text-center pb-1 border-b border-finBorder/60">
+              <div class="col-span-2">Satz</div>
+              <div class="col-span-3">Vorher</div>
+              <div class="col-span-3">kg</div>
+              <div class="col-span-2">Wdh</div>
+              <div class="col-span-2">Check</div>
+            </div>
+
+            <div>${setsHtml}</div>
+
+            <div class="flex gap-2 pt-1">
+              <button onclick="addSetToExercise(${exIdx})" class="flex-1 py-2 rounded-xl bg-finBg border border-finBorder text-xs font-bold text-gray-300 hover:text-white transition">
+                + Satz hinzufügen
+              </button>
+              ${exObj.sets.length > 1 ? `<button onclick="removeLastSetFromExercise(${exIdx})" class="px-3 py-2 rounded-xl bg-finBg border border-finBorder text-xs font-semibold text-gray-400 hover:text-finRed">- Satz</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSetField(exIdx, sIdx, field, value) {
+      const num = parseFloat(value) || 0;
+      appState.activeWorkout.exercises[exIdx].sets[sIdx][field] = num;
+      saveAppState();
+      renderActiveWorkoutView();
+    }
+
+    function toggleSetDone(exIdx, sIdx) {
+      const exObj = appState.activeWorkout.exercises[exIdx];
+      const setObj = exObj.sets[sIdx];
+      setObj.done = !setObj.done;
+
+      if (setObj.done) {
+        // Automatische PR-Prüfung (Epley 1RM Formel: weight * (1 + reps / 30))
+        const est1RM = setObj.weight * (1 + setObj.reps / 30);
+        const currentPR = appState.prs[exObj.exerciseId];
+        if (!currentPR || est1RM > currentPR.est1RM || setObj.weight > currentPR.weight) {
+          setObj.isPR = true;
+          const exName = appState.exercises.find(e => e.id === exObj.exerciseId)?.name || 'Übung';
+          showToast(`🏆 NEUER PR bei ${exName}: ${setObj.weight} kg × ${setObj.reps}!`, 'pr');
+        }
+        // Automatisch 90s Pausentimer starten
+        startRestTimer(90);
+      } else {
+        setObj.isPR = false;
+      }
+
+      saveAppState();
+      renderActiveWorkoutView();
+    }
+
+    function addSetToExercise(exIdx) {
+      const sets = appState.activeWorkout.exercises[exIdx].sets;
+      const last = sets[sets.length - 1] || { weight: 20, reps: 10 };
+      sets.push({ weight: last.weight, reps: last.reps, done: false, isPR: false });
+      saveAppState();
+      renderActiveWorkoutView();
+    }
+
+    function removeLastSetFromExercise(exIdx) {
+      appState.activeWorkout.exercises[exIdx].sets.pop();
+      saveAppState();
+      renderActiveWorkoutView();
+    }
+
+    function removeExerciseFromWorkout(exIdx) {
+      appState.activeWorkout.exercises.splice(exIdx, 1);
+      saveAppState();
+      renderActiveWorkoutView();
+    }
+
+    function finishActiveWorkout() {
+      const workout = appState.activeWorkout;
+      if (!workout) return;
+
+      const durationMin = Math.max(1, Math.round((Date.now() - workout.startTime) / 60000));
+      let totalVolume = 0;
+      let totalSets = 0;
+      const todayKey = getFormattedDateKey(0);
+
+      workout.exercises.forEach(exObj => {
+        exObj.sets.forEach(s => {
+          if (s.done) {
+            totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+            totalSets++;
+
+            // PRs dauerhaft speichern
+            const est1RM = s.weight * (1 + s.reps / 30);
+            const existingPR = appState.prs[exObj.exerciseId];
+            if (!existingPR || est1RM > existingPR.est1RM || s.weight > existingPR.weight) {
+              appState.prs[exObj.exerciseId] = {
+                weight: s.weight,
+                reps: s.reps,
+                est1RM: Number(est1RM.toFixed(1)),
+                date: todayKey
+              };
+            }
+          }
+        });
+      });
+
+      // Geschätzte verbrannte Kalorien (~6.5 kcal pro Minute Krafttraining)
+      const burnedKcal = Math.round(durationMin * 6.5 + totalSets * 4);
+
+      appState.workoutHistory.unshift({
+        id: 'wo_' + Date.now(),
+        name: workout.name,
+        date: todayKey,
+        durationMin,
+        totalVolume: Math.round(totalVolume),
+        totalSets,
+        burnedKcal,
+        exercises: workout.exercises
+      });
+
+      // Im heutigen Tages-Dashboard eintragen
+      const todayData = getDayData(todayKey);
+      todayData.burnedKcal = (todayData.burnedKcal || 0) + burnedKcal;
+      todayData.workoutTitle = workout.name;
+
+      appState.activeWorkout = null;
+      stopRestTimer();
+      saveAppState();
+      renderTrainingTab();
+      showToast(`Workout gespeichert! +${burnedKcal} kcal verbrannt 🔥`, 'success');
+    }
+
+    function cancelActiveWorkout() {
+      appState.activeWorkout = null;
+      stopRestTimer();
+      saveAppState();
+      renderTrainingTab();
+      showToast('Workout verworfen', 'info');
+    }
+
+    // Übungsdatenbank Modal
+    function openExercisePicker() {
+      selectedMuscleFilter = 'Alle';
+      document.getElementById('exercise-search-input').value = '';
+      renderMuscleFilterChips();
+      renderExercisePickerList();
+      openModal('exercise-picker-modal');
+    }
+
+    function renderMuscleFilterChips() {
+      const muscles = ['Alle', 'Brust', 'Rücken', 'Schultern', 'Beine', 'Arme', 'Core'];
+      document.getElementById('muscle-filter-chips').innerHTML = muscles.map(m => `
+        <button onclick="selectedMuscleFilter='${m}'; renderMuscleFilterChips(); renderExercisePickerList();" class="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition ${selectedMuscleFilter === m ? 'bg-finBlue text-white' : 'bg-finBg text-gray-400 border border-finBorder'}">
+          ${m}
+        </button>
+      `).join('');
+    }
+
+    function renderExercisePickerList() {
+      const query = document.getElementById('exercise-search-input').value.toLowerCase();
+      const filtered = appState.exercises.filter(ex => {
+        const matchesMuscle = selectedMuscleFilter === 'Alle' || ex.muscle === selectedMuscleFilter;
+        const matchesQuery = ex.name.toLowerCase().includes(query);
+        return matchesMuscle && matchesQuery;
+      });
+
+      document.getElementById('exercise-picker-list').innerHTML = filtered.map(ex => `
+        <button onclick="addExerciseToActiveWorkout('${ex.id}')" class="w-full flex items-center justify-between bg-finBg hover:bg-finCardHover border border-finBorder rounded-xl p-3 text-left transition">
+          <div>
+            <div class="text-xs font-bold text-white">${ex.name}</div>
+            <div class="text-[10px] text-gray-400">${ex.muscle}</div>
+          </div>
+          <span class="text-finBlue text-xs font-bold">+ Hinzufügen</span>
+        </button>
+      `).join('');
+    }
+
+    function addExerciseToActiveWorkout(exId) {
+      if (!appState.activeWorkout) return;
+      const prev = getLastPerformanceForExercise(exId);
+      appState.activeWorkout.exercises.push({
+        exerciseId: exId,
+        sets: [
+          { weight: prev ? prev.weight : 20, reps: prev ? prev.reps : 10, done: false, isPR: false },
+          { weight: prev ? prev.weight : 20, reps: prev ? prev.reps : 10, done: false, isPR: false },
+          { weight: prev ? prev.weight : 20, reps: prev ? prev.reps : 10, done: false, isPR: false }
+        ]
+      });
+      saveAppState();
+      closeModal('exercise-picker-modal');
+      renderActiveWorkoutView();
+    }
+
+    function createAndSelectCustomExercise() {
+      const name = document.getElementById('new-custom-exercise-name').value.trim();
+      const muscle = document.getElementById('new-custom-exercise-muscle').value;
+      if (!name) return;
+
+      const newId = 'ex_' + Date.now();
+      appState.exercises.push({ id: newId, name, muscle });
+      document.getElementById('new-custom-exercise-name').value = '';
+      saveAppState();
+      addExerciseToActiveWorkout(newId);
+      showToast(`Übung "${name}" angelegt!`, 'success');
+    }
+
+    // Splits verwalten
+    function renderNewSplitChecklist() {
+      const container = document.getElementById('new-split-exercises-checklist');
+      container.innerHTML = appState.exercises.map(ex => `
+        <label class="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-finCard cursor-pointer text-xs">
+          <input type="checkbox" value="${ex.id}" class="split-ex-checkbox rounded text-finBlue focus:ring-0" />
+          <span class="text-gray-200 font-medium flex-1">${ex.name}</span>
+          <span class="text-[10px] text-gray-500">${ex.muscle}</span>
+        </label>
+      `).join('');
+    }
+
+    function saveNewSplit() {
+      const name = document.getElementById('new-split-name').value.trim();
+      const checked = Array.from(document.querySelectorAll('.split-ex-checkbox:checked')).map(cb => cb.value);
+
+      if (!name || checked.length === 0) {
+        showToast('Bitte Name und mindestens 1 Übung wählen', 'error');
+        return;
+      }
+
+      appState.splits.push({
+        id: 'split_' + Date.now(),
+        name,
+        exercises: checked
+      });
+      document.getElementById('new-split-name').value = '';
+      saveAppState();
+      closeModal('create-split-modal');
+      renderSplitsList();
+      showToast(`Split "${name}" erstellt!`, 'success');
+    }
+
+    function deleteSplit(splitId) {
+      appState.splits = appState.splits.filter(s => s.id !== splitId);
+      saveAppState();
+      renderSplitsList();
+    }
+
+    // =========================================================================
+    // 6. TAB 4: STATISTIKEN (Gewichts-Chart, 14-Tage-Streak, PR-Liste)
+    // =========================================================================
+    function renderStatsTab() {
+      // Kennzahlen oben
+      document.getElementById('stat-total-workouts').textContent = appState.workoutHistory.length;
+
+      const sevenDaysAgo = getFormattedDateKey(-7);
+      const weekCount = appState.workoutHistory.filter(w => w.date >= sevenDaysAgo).length;
+      document.getElementById('stat-week-workouts').textContent = weekCount;
+      document.getElementById('stat-total-prs').textContent = Object.keys(appState.prs).length;
+
+      // 14-Tage Aktivitätsgitter
+      const workoutDates = new Set(appState.workoutHistory.map(w => w.date));
+      const grid = document.getElementById('activity-grid');
+      let gridHtml = '';
+      for (let i = -13; i <= 0; i++) {
+        const key = getFormattedDateKey(i);
+        const d = new Date();
+        d.setDate(d.getDate() + i);
+        const dayNum = d.getDate();
+        const trained = workoutDates.has(key);
+        gridHtml += `
+          <div class="flex flex-col items-center justify-center py-2 rounded-xl border ${trained ? 'bg-finEmerald/20 border-finEmerald text-finEmerald font-extrabold' : 'bg-finBg border-finBorder text-gray-500'}">
+            <span class="text-[10px]">${d.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>
+            <span class="text-xs mt-0.5">${dayNum}</span>
+          </div>
+        `;
+      }
+      grid.innerHTML = gridHtml;
+
+      // Gewichts-Chart zeichnen
+      const latestWeight = appState.weightLog[appState.weightLog.length - 1];
+      document.getElementById('current-weight-subtitle').textContent = latestWeight
+        ? `Aktuell: ${latestWeight.weight.toFixed(1)} kg (${latestWeight.date})`
+        : 'Noch kein Gewicht geloggt';
+      drawWeightChart();
+
+      // Persönliche Bestleistungen (PRs)
+      const prContainer = document.getElementById('pr-list-container');
+      const prEntries = Object.entries(appState.prs);
+      if (prEntries.length === 0) {
+        prContainer.innerHTML = `<div class="text-xs text-gray-500 py-2">Schließe dein erstes Workout ab, um deine Bestleistungen hier zu sehen!</div>`;
+      } else {
+        prContainer.innerHTML = prEntries.map(([exId, pr]) => {
+          const exName = appState.exercises.find(e => e.id === exId)?.name || 'Übung';
+          return `
+            <div class="flex items-center justify-between bg-finBg border border-finBorder rounded-xl p-3">
+              <div>
+                <div class="text-xs font-bold text-white">${exName}</div>
+                <div class="text-[10px] text-gray-400">Est. 1RM: ${pr.est1RM} kg • ${pr.date}</div>
+              </div>
+              <div class="px-2.5 py-1 rounded-lg bg-finAmber/15 text-finAmber text-xs font-extrabold">
+                ${pr.weight} kg × ${pr.reps}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function logBodyWeight() {
+      const val = parseFloat(document.getElementById('weight-input').value);
+      if (!val || val < 30 || val > 300) {
+        showToast('Bitte gültiges Gewicht eingeben', 'error');
+        return;
+      }
+      const today = getFormattedDateKey(0);
+      const existingIdx = appState.weightLog.findIndex(w => w.date === today);
+      if (existingIdx >= 0) {
+        appState.weightLog[existingIdx].weight = val;
+      } else {
+        appState.weightLog.push({ date: today, weight: val });
+      }
+      document.getElementById('weight-input').value = '';
+      saveAppState();
+      renderStatsTab();
+      showToast(`Gewicht (${val} kg) gespeichert!`, 'success');
+    }
+
+    function drawWeightChart() {
+      const canvas = document.getElementById('weight-chart-canvas');
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = parent.clientWidth * dpr;
+      canvas.height = parent.clientHeight * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const data = appState.weightLog.slice(-10);
+      if (data.length < 2) {
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Mindestens 2 Gewichtseinträge für Verlauf nötig', w / 2, h / 2);
+        return;
+      }
+
+      const weights = data.map(d => d.weight);
+      const minW = Math.min(...weights) - 0.8;
+      const maxW = Math.max(...weights) + 0.8;
+      const padX = 28;
+      const padY = 24;
+
+      const getX = (idx) => padX + (idx / (data.length - 1)) * (w - padX * 2);
+      const getY = (val) => h - padY - ((val - minW) / (maxW - minW)) * (h - padY * 2);
+
+      // Gradient Fläche unter der Linie
+      const grad = ctx.createLinearGradient(0, padY, 0, h - padY);
+      grad.addColorStop(0, 'rgba(59, 130, 246, 0.35)');
+      grad.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+      ctx.beginPath();
+      data.forEach((pt, i) => {
+        const x = getX(i);
+        const y = getY(pt.weight);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(getX(data.length - 1), h - padY);
+      ctx.lineTo(getX(0), h - padY);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Linie zeichnen
+      ctx.beginPath();
+      data.forEach((pt, i) => {
+        const x = getX(i);
+        const y = getY(pt.weight);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#3B82F6';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // Punkte & Werte zeichnen
+      data.forEach((pt, i) => {
+        const x = getX(i);
+        const y = getY(pt.weight);
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#0B0D10';
+        ctx.fill();
+        ctx.strokeStyle = '#3B82F6';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#E5E7EB';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(pt.weight.toFixed(1), x, y - 10);
+      });
+    }
+
+    // =========================================================================
+    // 7. TAB 5: ZIELE, API-KEY & JSON BACKUP
+    // =========================================================================
+    function renderGoalsTab() {
+      document.getElementById('goal-kcal').value = appState.goals.kcal;
+      document.getElementById('goal-water').value = appState.goals.water;
+      document.getElementById('goal-protein').value = appState.goals.protein;
+      document.getElementById('goal-carbs').value = appState.goals.carbs;
+      document.getElementById('goal-fat').value = appState.goals.fat;
+      document.getElementById('custom-smi-key').value = appState.customSmiKey || '';
+    }
+
+    function saveUserGoals() {
+      appState.goals = {
+        kcal: parseInt(document.getElementById('goal-kcal').value, 10) || 1800,
+        water: parseInt(document.getElementById('goal-water').value, 10) || 3000,
+        protein: parseInt(document.getElementById('goal-protein').value, 10) || 160,
+        carbs: parseInt(document.getElementById('goal-carbs').value, 10) || 170,
+        fat: parseInt(document.getElementById('goal-fat').value, 10) || 50
+      };
+      saveAppState();
+      showToast('Tagesziele gespeichert!', 'success');
+      switchTab('heute');
+    }
+
+    function saveCustomApiKey() {
+      appState.customSmiKey = document.getElementById('custom-smi-key').value.trim();
+      saveAppState();
+      showToast('SMI_API_KEY gespeichert!', 'success');
+    }
+
+    function exportBackupJSON() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fin-backup-${getFormattedDateKey(0)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON-Backup heruntergeladen!', 'success');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && imported.goals && imported.days) {
+            appState = imported;
+            saveAppState();
+            renderDashboard();
+            showToast('Backup erfolgreich wiederhergestellt!', 'success');
+          } else {
+            showToast('Ungültige Backup-Datei', 'error');
+          }
+        } catch (err) {
+          showToast('Fehler beim Lesen der JSON-Datei', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function copyNetlifyCode() {
+      const code = document.getElementById('netlify-fn-code').textContent;
+      const textarea = document.createElement('textarea');
+      textarea.value = code;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Netlify Function Code kopiert!', 'success');
+    }
+
+    function copyWorkerCode() {
+      const code = document.getElementById('cf-worker-code').textContent;
+      const textarea = document.createElement('textarea');
+      textarea.value = code;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Cloudflare Worker Code kopiert!', 'success');
+    }
+
+    // =========================================================================
+    // 8. APP INITIALISIERUNG
+    // =========================================================================
+    // 8. PWA MANIFEST, TIER-ICON & SERVICE WORKER FÜR HANDY-INSTALLATION
+    // =========================================================================
+    let deferredPwaPrompt = null;
+
+    function createAnimalIconDataUrl(size = 512) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#2563EB"/>
+              <stop offset="100%" stop-color="#0B0D10"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="116" fill="url(#bgGrad)"/>
+          <g fill="#FFFFFF" transform="translate(86, 92) scale(14.1)">
+            <path d="M4.5 4.2l4.6 3.1c.9-.3 1.9-.5 2.9-.5s2 .2 2.9.5l4.6-3.1c.5-.3 1.1.1 1 .7l-1.4 6.5c.8 1.2 1.2 2.6 1.2 4.1 0 3.9-3.6 6.6-8.1 6.6s-8.1-2.7-8.1-6.6c0-1.5.4-2.9 1.2-4.1L3.5 4.9c-.1-.6.5-1 1-.7zm4.2 8.8c-.7 0-1.3.6-1.3 1.3s.6 1.3 1.3 1.3 1.3-.6 1.3-1.3-.6-1.3-1.3-1.3zm6.6 0c-.7 0-1.3.6-1.3 1.3s.6 1.3 1.3 1.3 1.3-.6 1.3-1.3-.6-1.3-1.3-1.3zM12 19.2c1.4 0 2.6-.7 3.1-1.7-.9.3-2 .5-3.1.5s-2.2-.2-3.1-.5c.5 1 1.7 1.7 3.1 1.7z"/>
+          </g>
+        </svg>
+      `.trim();
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function setupPwaAssets() {
+      const icon512 = createAnimalIconDataUrl(512);
+      const icon192 = createAnimalIconDataUrl(192);
+
+      const appleIcon = document.getElementById('pwa-apple-icon');
+      const favicon = document.getElementById('pwa-favicon');
+      const manifestLink = document.getElementById('pwa-manifest-link');
+
+      if (appleIcon) appleIcon.href = icon192;
+      if (favicon) favicon.href = icon192;
+
+      const manifestObj = {
+        name: 'fin Personal — Fitness & KI-Nutrition',
+        short_name: 'fin',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#0B0D10',
+        theme_color: '#0B0D10',
+        icons: [
+          { src: icon192, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: icon512, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+
+      try {
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+      } catch (e) {
+        // Fallback falls Blob-Manifest eingeschränkt ist
+      }
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        const swCode = `
+          const CACHE_NAME = 'fin-personal-pwa-v1';
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+            );
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(self.clients.claim());
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              fetch(event.request).catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      const topBtn = document.getElementById('install-pwa-btn');
+      if (topBtn) {
+        topBtn.classList.remove('hidden');
+        topBtn.classList.add('flex');
+      }
+    });
+
+    async function triggerPwaInstall() {
+      if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        const choice = await deferredPwaPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('fin App wird auf deinem Handy installiert!', 'success');
+        }
+        deferredPwaPrompt = null;
+        const topBtn = document.getElementById('install-pwa-btn');
+        if (topBtn) topBtn.classList.add('hidden');
+        return;
+      }
+
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIos) {
+        showToast('Auf dem iPhone: Unten auf Teilen → „Zum Home-Bildschirm“ tippen.', 'info');
+      } else {
+        showToast('Im Browser-Menü (⋮) „App installieren“ oder „Zum Startbildschirm“ wählen.', 'info');
+      }
+    }
+
+    // =========================================================================
+    // 9. APP INITIALISIERUNG
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('tab-stats').classList.contains('hidden')) {
+        drawWeightChart();
+      }
+    });
+
+    window.onload = function () {
+      setupPwaAssets();
+      renderDashboard();
+      if (appState.activeWorkout) {
+        startWorkoutStopwatch();
+      }
+    };
+  </script>
+</body>
+</html>
